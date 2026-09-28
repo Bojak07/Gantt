@@ -28,11 +28,11 @@ export default function DependencyModal({ isOpen, onClose }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!predecessorId || !successorId) {
-      addToast('Select both predecessor and successor tasks.', 'error');
+      addToast('Välj både föregående och efterföljande aktivitet.', 'error');
       return;
     }
     if (predecessorId === successorId) {
-      addToast('Predecessor and successor must be different tasks.', 'error');
+      addToast('Föregående och efterföljande måste vara olika aktiviteter.', 'error');
       return;
     }
 
@@ -43,7 +43,7 @@ export default function DependencyModal({ isOpen, onClose }) {
         successor_id: successorId,
         type: depType
       });
-      addToast('Dependency created successfully!', 'success');
+      addToast('Beroendet skapades.', 'success');
       await refreshAll();
       onClose();
     } catch (err) {
@@ -56,7 +56,7 @@ export default function DependencyModal({ isOpen, onClose }) {
   const handleDelete = async (dep) => {
     try {
       await api.deleteDependency(dep.id);
-      addToast('Dependency removed.', 'success');
+      addToast('Beroendet togs bort.', 'success');
       await refreshAll();
     } catch (err) {
       addToast(err.message, 'error');
@@ -69,7 +69,7 @@ export default function DependencyModal({ isOpen, onClose }) {
         <div className="modal-header">
           <h3 className="modal-title">
             <i className="fa-solid fa-arrow-right-long" style={{ marginRight: '8px', color: 'var(--primary)' }}></i>
-            Task Dependencies
+            Aktivitetsberoenden
           </h3>
           <button className="btn-icon" onClick={onClose} type="button">
             <i className="fa-solid fa-xmark"></i>
@@ -79,14 +79,14 @@ export default function DependencyModal({ isOpen, onClose }) {
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-group">
-              <label className="form-label">Predecessor (drives the dependency) *</label>
+              <label className="form-label">Föregående aktivitet (sluts först) *</label>
               <select
                 className="form-select"
                 value={predecessorId}
                 onChange={(e) => setPredecessorId(e.target.value)}
                 required
               >
-                <option value="">-- Select task --</option>
+                <option value="">-- Välj aktivitet --</option>
                 {projectsData.flatWorkItems.map((i) => (
                   <option key={i.id} value={i.id}>
                     {itemLabel(i.id)}
@@ -95,41 +95,30 @@ export default function DependencyModal({ isOpen, onClose }) {
               </select>
             </div>
 
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Successor (waits for predecessor) *</label>
-                <select
-                  className="form-select"
-                  value={successorId}
-                  onChange={(e) => setSuccessorId(e.target.value)}
-                  required
-                >
-                  <option value="">-- Select task --</option>
-                  {projectsData.flatWorkItems.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {itemLabel(i.id)}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Type</label>
-                <select
-                  className="form-select"
-                  value={depType}
-                  onChange={(e) => setDepType(e.target.value)}
-                >
-                  <option value="FS">Finish → Start (FS)</option>
-                  <option value="SS">Start → Start (SS)</option>
-                </select>
-              </div>
+            <div className="form-group">
+              <label className="form-label">Efterföljande aktivitet (väntar på föregående) *</label>
+              <select
+                className="form-select"
+                value={successorId}
+                onChange={(e) => setSuccessorId(e.target.value)}
+                required
+              >
+                <option value="">-- Välj aktivitet --</option>
+                {projectsData.flatWorkItems.map((i) => (
+                  <option key={i.id} value={i.id}>
+                    {itemLabel(i.id)}
+                  </option>
+                ))}
+              </select>
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                Beroendet är en enkel FS-länk (finish → start).
+              </p>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Existing Dependencies ({projectsData.dependencies.length})</label>
+              <label className="form-label">Befintliga beroenden ({projectsData.dependencies.length})</label>
               {projectsData.dependencies.length === 0 ? (
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No dependencies defined yet.</p>
+                <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Inga beroenden har definierats.</p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '180px', overflowY: 'auto' }}>
                   {projectsData.dependencies.map((dep) => (
@@ -149,7 +138,7 @@ export default function DependencyModal({ isOpen, onClose }) {
                       <i className="fa-solid fa-arrow-right-long" style={{ color: 'var(--primary)' }}></i>
                       <span style={{ flex: 1 }}>{itemLabel(dep.predecessor_id)} → {itemLabel(dep.successor_id)}</span>
                       <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>{dep.type}</span>
-                      <button type="button" className="btn-icon" title="Delete dependency" onClick={() => handleDelete(dep)}>
+                      <button type="button" className="btn-icon" title="Ta bort beroende" onClick={() => handleDelete(dep)}>
                         <i className="fa-solid fa-trash-can"></i>
                       </button>
                     </div>
@@ -161,11 +150,11 @@ export default function DependencyModal({ isOpen, onClose }) {
 
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose}>
-              Cancel
+              Avbryt
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               <i className="fa-solid fa-floppy-disk"></i>
-              <span>{saving ? 'Saving...' : 'Add Dependency'}</span>
+              <span>{saving ? 'Sparar...' : 'Lägg till beroende'}</span>
             </button>
           </div>
         </form>

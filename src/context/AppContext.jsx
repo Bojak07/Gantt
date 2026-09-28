@@ -5,6 +5,7 @@ const AppContext = createContext();
 
 export function AppProvider({ children }) {
   const [currentView, setCurrentView] = useState('plan'); // default to detailed Gantt plan
+  const [selectedProjectId, setSelectedProjectId] = useState(null); // valt projekt (per-projektvyer)
   const [projectsData, setProjectsData] = useState({ projects: [], flatPhases: [], flatWorkItems: [], dependencies: [] });
   const [hierarchyData, setHierarchyData] = useState({ tree: [], domains: [], tribes: [], teams: [], people: [] });
   const [capacityData, setCapacityData] = useState(null);
@@ -69,6 +70,8 @@ export function AppProvider({ children }) {
       value={{
         currentView,
         setCurrentView,
+        selectedProjectId,
+        setSelectedProjectId,
         projectsData,
         hierarchyData,
         capacityData,

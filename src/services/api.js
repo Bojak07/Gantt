@@ -82,6 +82,24 @@ export const api = {
   updateDecision: (id, data) => fetchJson(`/decisions/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteDecision: (id) => fetchJson(`/decisions/${id}`, { method: 'DELETE' }),
 
+  // Risks & Issues (RAID-light)
+  getRisks: (projectId) => fetchJson(`/projects/${projectId}/risks`),
+  createRisk: (projectId, data) => fetchJson(`/projects/${projectId}/risks`, { method: 'POST', body: JSON.stringify(data) }),
+  updateRisk: (id, data) => fetchJson(`/risks/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteRisk: (id) => fetchJson(`/risks/${id}`, { method: 'DELETE' }),
+
+  getIssues: (projectId) => fetchJson(`/projects/${projectId}/issues`),
+  createIssue: (projectId, data) => fetchJson(`/projects/${projectId}/issues`, { method: 'POST', body: JSON.stringify(data) }),
+  updateIssue: (id, data) => fetchJson(`/issues/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteIssue: (id) => fetchJson(`/issues/${id}`, { method: 'DELETE' }),
+
+  // Extern delning (read-only share-länk)
+  createShare: (projectId) => fetchJson(`/projects/${projectId}/share`, { method: 'POST', body: '{}' }),
+  getShare: (token) => fetchJson(`/share/${token}`),
+
+  // Kalender (.ics-export av milstolpar)
+  milestonesIcsUrl: (projectId) => `/api/projects/${projectId}/milestones.ics`,
+
   // Demo Reset
   resetDemoData: () => fetchJson('/demo/reset', { method: 'POST' })
 };

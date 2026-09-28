@@ -32,6 +32,11 @@ router.post('/', (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `).run(id, work_item_id, person_id || null, team_id || null, allocated_hours || 40, allocation_pct || 100, role_in_task || 'Contributor');
 
+    const itemRow = db.prepare(`
+      SELECT ph.project_id FROM work_items w JOIN phases ph ON w.phase_id = ph.id WHERE w.id = ?
+    `).get(work_item_id);
+    if (itemRow) db.prepare("UPDATE projects SET updated_at = datetime('now') WHERE id = ?").run(itemRow.project_id);
+
     logChange(db, 'ASSIGNMENT', id, 'CREATE', `Assigned person ${person_id} to task ${work_item_id}`);
     const created = db.prepare('SELECT * FROM assignments WHERE id = ?').get(id);
     res.status(201).json(created);
@@ -44,7 +49,14 @@ router.delete('/:id', (req, res) => {
   try {
     const { id } = req.params;
     const db = getDatabase();
+    const asgnRow = db.prepare('SELECT work_item_id FROM assignments WHERE id = ?').get(id);
     db.prepare('DELETE FROM assignments WHERE id = ?').run(id);
+    if (asgnRow) {
+      const itemRow = db.prepare(`
+        SELECT ph.project_id FROM work_items w JOIN phases ph ON w.phase_id = ph.id WHERE w.id = ?
+      `).get(asgnRow.work_item_id);
+      if (itemRow) db.prepare("UPDATE projects SET updated_at = datetime('now') WHERE id = ?").run(itemRow.project_id);
+    }
     logChange(db, 'ASSIGNMENT', id, 'DELETE', `Deleted assignment ${id}`);
     res.json({ success: true, deletedId: id });
   } catch (err) {

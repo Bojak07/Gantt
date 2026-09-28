@@ -377,7 +377,7 @@
 }
 
 .today-marker::before {
-  content: 'TODAY';
+  content: 'IDAG';
   position: absolute;
   top: 2px;
   left: 50%;
@@ -425,30 +425,10 @@
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
 }
 
-.gantt-bar-on-track {
-  background: linear-gradient(135deg, #059669 0%, #10b981 100%);
-  border: 1px solid rgba(16, 185, 129, 0.6);
-}
-
-.gantt-bar-at-risk {
-  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
-  border: 1px solid rgba(245, 158, 11, 0.6);
-}
-
-.gantt-bar-delayed {
-  background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%);
-  border: 1px solid rgba(239, 68, 68, 0.6);
-}
-
-.gantt-bar-completed {
-  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
-  border: 1px solid rgba(99, 102, 241, 0.6);
-}
-
-.gantt-bar-not-started {
-  background: linear-gradient(135deg, #475569 0%, #64748b 100%);
-  border: 1px solid rgba(100, 116, 139, 0.6);
-}
+/* R/G/Y status-färg (kanonisk) */
+.gantt-bar-green { background: linear-gradient(135deg, #059669 0%, #10b981 100%); border: 1px solid rgba(16, 185, 129, 0.6); }
+.gantt-bar-yellow { background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border: 1px solid rgba(245, 158, 11, 0.6); }
+.gantt-bar-red { background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%); border: 1px solid rgba(239, 68, 68, 0.6); }
 
 .gantt-bar-progress {
   position: absolute;
@@ -530,11 +510,8 @@
   transform: rotate(45deg) scale(1.25);
 }
 
-.milestone-on-track { background: linear-gradient(135deg, #059669 0%, #10b981 100%); }
-.milestone-at-risk { background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); }
-.milestone-delayed { background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%); }
-.milestone-completed { background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); }
-.milestone-not-started { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
+/* Milstolpe: egen mörk/neutral diamantfärg, skiljer sig från aktivitetsstaplarna */
+.milestone-neutral { background: linear-gradient(135deg, #1e293b 0%, #475569 100%); border: 2px solid var(--bg-primary); }
 
 /* SVG Dependencies Overlay */
 .gantt-svg-overlay {
@@ -610,9 +587,183 @@
 }
 
 .tree-row-action:hover {
-  color: var(--status-delayed);
+  color: var(--status-red);
 }
 
 .tree-row:hover .tree-row-action {
   display: inline-flex;
+}
+
+/* ===== Tabellvy (Plan) ===== */
+.plan-table-wrapper {
+  flex: 1;
+  overflow: auto;
+  background: var(--bg-secondary);
+}
+
+.plan-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.plan-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.plan-table tbody td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  vertical-align: middle;
+}
+
+.plan-table tbody tr {
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.plan-table tbody tr:hover {
+  background-color: var(--bg-surface-hover);
+}
+
+.plan-table .pt-num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.plan-table .pt-date {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.plan-table .pt-name { min-width: 240px; }
+
+.pt-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pt-name-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.pt-item-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pt-item-phase {
+  font-size: 10px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-table .pt-person { white-space: nowrap; }
+
+.plan-table .pt-team {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+}
+
+.plan-table .pt-status { text-align: center; }
+
+.plan-table .pt-deps {
+  max-width: 220px;
+  color: var(--text-secondary);
+}
+
+.plan-table .pt-empty {
+  text-align: center;
+  padding: 24px 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: default;
+}
+
+.table-task-icon {
+  color: var(--color-workitem);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* Milstolpe i tabell: mörk/neutral diamant, samma som i Gantt-tidslinjen */
+.table-milestone-icon {
+  color: var(--text-primary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+/* ===== Beroende-chips (WorkItemModal) ===== */
+.dep-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.dep-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px 3px 10px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.dep-chip > i {
+  color: var(--primary);
+  font-size: 10px;
+}
+
+.dep-chip-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 10px;
+  padding: 0;
+}
+
+.dep-chip-remove:hover {
+  background: var(--status-red-bg);
+  color: var(--status-red);
 }

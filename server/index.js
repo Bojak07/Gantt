@@ -12,6 +12,9 @@ import assignmentsRouter from './routes/assignments.js';
 import dependenciesRouter from './routes/dependencies.js';
 import historyRouter from './routes/history.js';
 import decisionsRouter from './routes/decisions.js';
+import risksRouter from './routes/risks.js';
+import issuesRouter from './routes/issues.js';
+import shareRouter from './routes/share.js';
 import demoRouter from './routes/demo.js';
 
 const app = express();
@@ -36,6 +39,10 @@ app.use('/api/assignments', assignmentsRouter);
 app.use('/api/dependencies', dependenciesRouter);
 app.use('/api/history', historyRouter);
 app.use('/api/decisions', decisionsRouter);
+app.use('/api', risksRouter);
+app.use('/api', issuesRouter);
+app.use('/api/projects', shareRouter);
+app.use('/api/share', shareRouter);
 app.use('/api/demo', demoRouter);
 
 // Health check

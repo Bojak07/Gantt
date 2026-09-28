@@ -46,13 +46,13 @@ CREATE TABLE IF NOT EXISTS projects (
   name TEXT NOT NULL,
   code TEXT NOT NULL UNIQUE,
   description TEXT,
-  status TEXT NOT NULL DEFAULT 'ON_TRACK',
-  health TEXT NOT NULL DEFAULT 'HEALTHY',
+  status TEXT NOT NULL DEFAULT 'GREEN',
   start_date TEXT,
   end_date TEXT,
   owner_id TEXT,
   budget REAL DEFAULT 0.0,
   created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (owner_id) REFERENCES people(id) ON DELETE SET NULL
 );
 
@@ -63,7 +63,7 @@ CREATE TABLE IF NOT EXISTS phases (
   sort_order INTEGER DEFAULT 1,
   start_date TEXT,
   end_date TEXT,
-  status TEXT NOT NULL DEFAULT 'ON_TRACK',
+  status TEXT NOT NULL DEFAULT 'GREEN',
   progress INTEGER DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
@@ -77,9 +77,10 @@ CREATE TABLE IF NOT EXISTS work_items (
   start_date TEXT NOT NULL,
   end_date TEXT NOT NULL,
   progress INTEGER DEFAULT 0,
-  status TEXT NOT NULL DEFAULT 'NOT_STARTED',
+  status TEXT NOT NULL DEFAULT 'GREEN',
   is_milestone INTEGER DEFAULT 0,
   priority TEXT DEFAULT 'MEDIUM',
+  budget REAL DEFAULT 0.0,
   created_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (phase_id) REFERENCES phases(id) ON DELETE CASCADE
 );
@@ -140,4 +141,40 @@ CREATE TABLE IF NOT EXISTS decision_log (
   created_at TEXT DEFAULT (datetime('now')),
   FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE SET NULL,
   FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS risks (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  likelihood TEXT DEFAULT 'MEDIUM',
+  impact TEXT DEFAULT 'MEDIUM',
+  status TEXT DEFAULT 'OPEN',
+  owner_id TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (owner_id) REFERENCES people(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS issues (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  description TEXT,
+  severity TEXT DEFAULT 'MEDIUM',
+  status TEXT DEFAULT 'OPEN',
+  owner_id TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  resolved_at TEXT,
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (owner_id) REFERENCES people(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS share_tokens (
+  id TEXT PRIMARY KEY,
+  token TEXT NOT NULL UNIQUE,
+  project_id TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
 );

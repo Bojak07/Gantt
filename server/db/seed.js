@@ -16,6 +16,9 @@ export function seedDatabase(db = getDatabase()) {
 
   // Clean existing tables
   const tables = [
+    'share_tokens',
+    'risks',
+    'issues',
     'decision_log',
     'assignments',
     'dependencies',
@@ -124,15 +127,15 @@ export function seedDatabase(db = getDatabase()) {
 
   // 5. Projects — dates relative to CURRENT_YEAR
   const insertProject = db.prepare(`
-    INSERT INTO projects (id, name, code, description, status, health, start_date, end_date, owner_id, budget)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO projects (id, name, code, description, status, start_date, end_date, owner_id, budget)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const projectsArr = [
-    ['proj-1', 'Global Digital Transformation', 'DX-MAIN', 'Omnichannel banking overhaul including mobile app v4, zero trust security, and open banking microservices.', 'ON_TRACK', 'HEALTHY', d(1, 15), d(11, 30), 'pers-1', 3500000.00],
-    ['proj-2', 'ISO 20022 Real-Time Payments', 'RTP-CORE', 'Modernize interbank settlement pipelines for FedNow and SEPA instant transactions.', 'ON_TRACK', 'HEALTHY', d(2, 1), d(9, 30), 'pers-11', 2200000.00],
-    ['proj-3', 'AI-Powered AML & Fraud Analytics', 'AML-AI', 'Real-time transaction scoring model and automated suspicious activity report generator.', 'AT_RISK', 'WARNING', d(3, 1), d(10, 31), 'pers-14', 1800000.00],
-    ['proj-4', 'Cloud Landing Zone & Migration', 'CLOUD-MIG', 'Multi-region AWS/Azure infrastructure with automated FinOps and zero trust compliance.', 'ON_TRACK', 'HEALTHY', d(1, 10), d(8, 31), 'pers-9', 1950000.00]
+    ['proj-1', 'Global Digital Transformation', 'DX-MAIN', 'Omnichannel banking overhaul including mobile app v4, zero trust security, and open banking microservices.', 'GREEN', d(1, 15), d(11, 30), 'pers-1', 2900000.00],
+    ['proj-2', 'ISO 20022 Real-Time Payments', 'RTP-CORE', 'Modernize interbank settlement pipelines for FedNow and SEPA instant transactions.', 'YELLOW', d(2, 1), d(9, 30), 'pers-11', 1400000.00],
+    ['proj-3', 'AI-Powered AML & Fraud Analytics', 'AML-AI', 'Real-time transaction scoring model and automated suspicious activity report generator.', 'RED', d(3, 1), d(10, 31), 'pers-14', 1350000.00],
+    ['proj-4', 'Cloud Landing Zone & Migration', 'CLOUD-MIG', 'Multi-region AWS/Azure infrastructure with automated FinOps and zero trust compliance.', 'GREEN', d(1, 10), d(8, 31), 'pers-9', 1100000.00]
   ];
   projectsArr.forEach((row) => insertProject.run(...row));
 
@@ -143,66 +146,66 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const phasesData = [
-    ['ph-1-1', 'proj-1', 'Architecture & Design System', 1, d(1, 15), d(3, 31), 'COMPLETED', 100],
-    ['ph-1-2', 'proj-1', 'Core Client & API Build', 2, d(3, 1), d(6, 30), 'ON_TRACK', 75],
-    ['ph-1-3', 'proj-1', 'Security & Biometric Integration', 3, d(5, 15), d(8, 31), 'ON_TRACK', 40],
-    ['ph-1-4', 'proj-1', 'Pilot & Global Rollout', 4, d(8, 1), d(11, 30), 'NOT_STARTED', 0],
+    ['ph-1-1', 'proj-1', 'Architecture & Design System', 1, d(1, 15), d(3, 31), 'GREEN', 100],
+    ['ph-1-2', 'proj-1', 'Core Client & API Build', 2, d(3, 1), d(6, 30), 'GREEN', 75],
+    ['ph-1-3', 'proj-1', 'Security & Biometric Integration', 3, d(5, 15), d(8, 31), 'YELLOW', 40],
+    ['ph-1-4', 'proj-1', 'Pilot & Global Rollout', 4, d(8, 1), d(11, 30), 'GREEN', 0],
 
-    ['ph-2-1', 'proj-2', 'ISO 20022 Schema Mapping', 1, d(2, 1), d(4, 15), 'COMPLETED', 100],
-    ['ph-2-2', 'proj-2', 'Real-Time Engine & Clearing APIs', 2, d(4, 1), d(7, 31), 'ON_TRACK', 60],
-    ['ph-2-3', 'proj-2', 'Certification & Live Pilot', 3, d(7, 15), d(9, 30), 'NOT_STARTED', 0],
+    ['ph-2-1', 'proj-2', 'ISO 20022 Schema Mapping', 1, d(2, 1), d(4, 15), 'GREEN', 100],
+    ['ph-2-2', 'proj-2', 'Real-Time Engine & Clearing APIs', 2, d(4, 1), d(7, 31), 'YELLOW', 60],
+    ['ph-2-3', 'proj-2', 'Certification & Live Pilot', 3, d(7, 15), d(9, 30), 'GREEN', 0],
 
-    ['ph-3-1', 'proj-3', 'Data Pipeline & Anomaly Models', 1, d(3, 1), d(5, 31), 'ON_TRACK', 80],
-    ['ph-3-2', 'proj-3', 'Real-Time Scoring Integration', 2, d(5, 1), d(8, 31), 'AT_RISK', 35],
-    ['ph-3-3', 'proj-3', 'Regulatory Validation & Audit', 3, d(8, 15), d(10, 31), 'NOT_STARTED', 0],
+    ['ph-3-1', 'proj-3', 'Data Pipeline & Anomaly Models', 1, d(3, 1), d(5, 31), 'GREEN', 80],
+    ['ph-3-2', 'proj-3', 'Real-Time Scoring Integration', 2, d(5, 1), d(8, 31), 'RED', 35],
+    ['ph-3-3', 'proj-3', 'Regulatory Validation & Audit', 3, d(8, 15), d(10, 31), 'GREEN', 0],
 
-    ['ph-4-1', 'proj-4', 'Landing Zone & Security Baseline', 1, d(1, 10), d(3, 31), 'COMPLETED', 100],
-    ['ph-4-2', 'proj-4', 'Database & Kubernetes Clusters', 2, d(3, 15), d(6, 15), 'ON_TRACK', 70],
-    ['ph-4-3', 'proj-4', 'Legacy Workload Cutover', 3, d(6, 1), d(8, 31), 'NOT_STARTED', 10]
+    ['ph-4-1', 'proj-4', 'Landing Zone & Security Baseline', 1, d(1, 10), d(3, 31), 'GREEN', 100],
+    ['ph-4-2', 'proj-4', 'Database & Kubernetes Clusters', 2, d(3, 15), d(6, 15), 'YELLOW', 70],
+    ['ph-4-3', 'proj-4', 'Legacy Workload Cutover', 3, d(6, 1), d(8, 31), 'GREEN', 10]
   ];
   phasesData.forEach((row) => insertPhase.run(...row));
 
   // 7. Work Items
   const insertWorkItem = db.prepare(`
-    INSERT INTO work_items (id, phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO work_items (id, phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, budget)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const workItemsData = [
-    ['item-1-1-1', 'ph-1-1', 'Design System & Figma Component Library', 'Tokens, high-contrast colors, accessibility audit', d(1, 15), d(2, 28), 100, 'COMPLETED', 0, 'HIGH'],
-    ['item-1-1-2', 'ph-1-1', 'Enterprise Cloud Architecture Baseline', 'VPC topology, security enclaves, key management', d(1, 20), d(3, 15), 100, 'COMPLETED', 0, 'CRITICAL'],
-    ['item-1-1-3', 'ph-1-1', 'Architecture Sign-Off', 'Executive architectural review and governance approval', d(3, 31), d(3, 31), 100, 'COMPLETED', 1, 'CRITICAL'],
+    ['item-1-1-1', 'ph-1-1', 'Design System & Figma Component Library', 'Tokens, high-contrast colors, accessibility audit', d(1, 15), d(2, 28), 100, 'GREEN', 0, 'HIGH', 180000],
+    ['item-1-1-2', 'ph-1-1', 'Enterprise Cloud Architecture Baseline', 'VPC topology, security enclaves, key management', d(1, 20), d(3, 15), 100, 'GREEN', 0, 'CRITICAL', 240000],
+    ['item-1-1-3', 'ph-1-1', 'Architecture Sign-Off', 'Executive architectural review and governance approval', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'CRITICAL', 60000],
 
-    ['item-1-2-1', 'ph-1-2', 'Cross-Platform Flutter Mobile Client', 'Core account balances, card controls, transactions', d(3, 1), d(5, 15), 85, 'ON_TRACK', 0, 'HIGH'],
-    ['item-1-2-2', 'ph-1-2', 'Open Banking Account Aggregation API', 'OAuth2 consent flow and AISP endpoint implementation', d(3, 15), d(5, 31), 70, 'ON_TRACK', 0, 'HIGH'],
-    ['item-1-2-3', 'ph-1-2', 'Executive Web Portal v2', 'Corporate treasury dashboard and multi-signatory approvals', d(4, 1), d(6, 30), 60, 'ON_TRACK', 0, 'MEDIUM'],
+    ['item-1-2-1', 'ph-1-2', 'Cross-Platform Flutter Mobile Client', 'Core account balances, card controls, transactions', d(3, 1), d(5, 15), 85, 'GREEN', 0, 'HIGH', 420000],
+    ['item-1-2-2', 'ph-1-2', 'Open Banking Account Aggregation API', 'OAuth2 consent flow and AISP endpoint implementation', d(3, 15), d(5, 31), 70, 'GREEN', 0, 'HIGH', 260000],
+    ['item-1-2-3', 'ph-1-2', 'Executive Web Portal v2', 'Corporate treasury dashboard and multi-signatory approvals', d(4, 1), d(6, 30), 60, 'GREEN', 0, 'MEDIUM', 300000],
 
-    ['item-1-3-1', 'ph-1-3', 'FIDO2 Biometric Auth & Enclave Security', 'Passkeys, FaceID integration, cryptographic key attestation', d(5, 15), d(7, 15), 50, 'ON_TRACK', 0, 'CRITICAL'],
-    ['item-1-3-2', 'ph-1-3', 'External Penetration Testing & Threat Model', 'Third-party whitebox audit and red team exercise', d(7, 1), d(8, 15), 20, 'ON_TRACK', 0, 'HIGH'],
-    ['item-1-3-3', 'ph-1-3', 'Mobile Beta Launch & User Sandbox', 'Closed pilot for 5,000 corporate testers', d(8, 31), d(8, 31), 0, 'NOT_STARTED', 1, 'CRITICAL'],
+    ['item-1-3-1', 'ph-1-3', 'FIDO2 Biometric Auth & Enclave Security', 'Passkeys, FaceID integration, cryptographic key attestation', d(5, 15), d(7, 15), 50, 'GREEN', 0, 'CRITICAL', 350000],
+    ['item-1-3-2', 'ph-1-3', 'External Penetration Testing & Threat Model', 'Third-party whitebox audit and red team exercise', d(7, 1), d(8, 15), 20, 'YELLOW', 0, 'HIGH', 150000],
+    ['item-1-3-3', 'ph-1-3', 'Mobile Beta Launch & User Sandbox', 'Closed pilot for 5,000 corporate testers', d(8, 31), d(8, 31), 0, 'GREEN', 1, 'CRITICAL', 90000],
 
-    ['item-1-4-1', 'ph-1-4', 'Regional Bank Cutover Wave 1', 'North America and EMEA digital banking migration', d(8, 1), d(10, 15), 0, 'NOT_STARTED', 0, 'HIGH'],
-    ['item-1-4-2', 'ph-1-4', 'APAC Regional Migration Wave 2', 'Asia-Pacific multi-currency accounts rollout', d(9, 15), d(11, 15), 0, 'NOT_STARTED', 0, 'MEDIUM'],
-    ['item-1-4-3', 'ph-1-4', 'Global Production Go-Live', 'Full customer cutover and legacy portal decommission', d(11, 30), d(11, 30), 0, 'NOT_STARTED', 1, 'CRITICAL'],
+    ['item-1-4-1', 'ph-1-4', 'Regional Bank Cutover Wave 1', 'North America and EMEA digital banking migration', d(8, 1), d(10, 15), 0, 'GREEN', 0, 'HIGH', 380000],
+    ['item-1-4-2', 'ph-1-4', 'APAC Regional Migration Wave 2', 'Asia-Pacific multi-currency accounts rollout', d(9, 15), d(11, 15), 0, 'YELLOW', 0, 'MEDIUM', 320000],
+    ['item-1-4-3', 'ph-1-4', 'Global Production Go-Live', 'Full customer cutover and legacy portal decommission', d(11, 30), d(11, 30), 0, 'GREEN', 1, 'CRITICAL', 120000],
 
-    ['item-2-1-1', 'ph-2-1', 'ISO 20022 Pacs.008 & Pain.001 Mapping', 'XML message validator and schema parsers', d(2, 1), d(3, 31), 100, 'COMPLETED', 0, 'HIGH'],
-    ['item-2-1-2', 'ph-2-1', 'Schema Gateway Validation Milestone', 'Clearing house testbed schema sign-off', d(4, 15), d(4, 15), 100, 'COMPLETED', 1, 'HIGH'],
-    ['item-2-2-1', 'ph-2-2', 'Sub-Second Settlement Pipeline Core', 'Distributed messaging and ledger integration', d(4, 1), d(6, 30), 65, 'ON_TRACK', 0, 'CRITICAL'],
-    ['item-2-2-2', 'ph-2-2', 'Clearing House Connectors (FedNow / SEPA)', 'High-throughput secure communication channels', d(5, 1), d(7, 31), 50, 'ON_TRACK', 0, 'HIGH'],
-    ['item-2-3-1', 'ph-2-3', 'End-to-End Clearing Certification', 'Regulatory compliance and automated stress tests', d(7, 15), d(9, 15), 0, 'NOT_STARTED', 0, 'CRITICAL'],
-    ['item-2-3-2', 'ph-2-3', 'Instant Payments Live Launch', 'Official live clearing activation', d(9, 30), d(9, 30), 0, 'NOT_STARTED', 1, 'CRITICAL'],
+    ['item-2-1-1', 'ph-2-1', 'ISO 20022 Pacs.008 & Pain.001 Mapping', 'XML message validator and schema parsers', d(2, 1), d(3, 31), 100, 'GREEN', 0, 'HIGH', 220000],
+    ['item-2-1-2', 'ph-2-1', 'Schema Gateway Validation Milestone', 'Clearing house testbed schema sign-off', d(4, 15), d(4, 15), 100, 'GREEN', 1, 'HIGH', 80000],
+    ['item-2-2-1', 'ph-2-2', 'Sub-Second Settlement Pipeline Core', 'Distributed messaging and ledger integration', d(4, 1), d(6, 30), 65, 'GREEN', 0, 'CRITICAL', 450000],
+    ['item-2-2-2', 'ph-2-2', 'Clearing House Connectors (FedNow / SEPA)', 'High-throughput secure communication channels', d(5, 1), d(7, 31), 50, 'YELLOW', 0, 'HIGH', 280000],
+    ['item-2-3-1', 'ph-2-3', 'End-to-End Clearing Certification', 'Regulatory compliance and automated stress tests', d(7, 15), d(9, 15), 0, 'GREEN', 0, 'CRITICAL', 200000],
+    ['item-2-3-2', 'ph-2-3', 'Instant Payments Live Launch', 'Official live clearing activation', d(9, 30), d(9, 30), 0, 'GREEN', 1, 'CRITICAL', 100000],
 
-    ['item-3-1-1', 'ph-3-1', 'High-Frequency Feature Store Pipeline', 'Kafka streaming feature generation engine', d(3, 1), d(4, 30), 90, 'ON_TRACK', 0, 'HIGH'],
-    ['item-3-1-2', 'ph-3-1', 'Graph Neural Network Anomaly Model', 'Model training on 50M historical transaction graphs', d(4, 1), d(5, 31), 70, 'ON_TRACK', 0, 'HIGH'],
-    ['item-3-2-1', 'ph-3-2', 'Low-Latency Real-Time Scoring Gateway', 'Sub-10ms inference microservice behind API gateway', d(5, 1), d(7, 31), 35, 'AT_RISK', 0, 'CRITICAL'],
-    ['item-3-2-2', 'ph-3-2', 'Automated SAR Filing Dashboard', 'Compliance officer case management review tool', d(6, 15), d(8, 31), 30, 'AT_RISK', 0, 'MEDIUM'],
-    ['item-3-3-1', 'ph-3-3', 'Regulatory Compliance Audit & Backtesting', 'Third-party model validation against FINRA rules', d(8, 15), d(10, 31), 0, 'NOT_STARTED', 0, 'CRITICAL'],
+    ['item-3-1-1', 'ph-3-1', 'High-Frequency Feature Store Pipeline', 'Kafka streaming feature generation engine', d(3, 1), d(4, 30), 90, 'GREEN', 0, 'HIGH', 260000],
+    ['item-3-1-2', 'ph-3-1', 'Graph Neural Network Anomaly Model', 'Model training on 50M historical transaction graphs', d(4, 1), d(5, 31), 70, 'YELLOW', 0, 'HIGH', 310000],
+    ['item-3-2-1', 'ph-3-2', 'Low-Latency Real-Time Scoring Gateway', 'Sub-10ms inference microservice behind API gateway', d(5, 1), d(7, 31), 35, 'RED', 0, 'CRITICAL', 340000],
+    ['item-3-2-2', 'ph-3-2', 'Automated SAR Filing Dashboard', 'Compliance officer case management review tool', d(6, 15), d(8, 31), 30, 'RED', 0, 'MEDIUM', 180000],
+    ['item-3-3-1', 'ph-3-3', 'Regulatory Compliance Audit & Backtesting', 'Third-party model validation against FINRA rules', d(8, 15), d(10, 31), 0, 'GREEN', 0, 'CRITICAL', 220000],
 
-    ['item-4-1-1', 'ph-4-1', 'Multi-Region Terraform Landing Zone', 'Automated AWS/Azure infrastructure provisioning', d(1, 10), d(3, 15), 100, 'COMPLETED', 0, 'HIGH'],
-    ['item-4-1-2', 'ph-4-1', 'Infrastructure Security Baseline Approved', 'SOC2 / ISO 27001 readiness review', d(3, 31), d(3, 31), 100, 'COMPLETED', 1, 'HIGH'],
-    ['item-4-2-1', 'ph-4-2', 'Managed PostgreSQL & Redis Clusters', 'High-availability cross-zone database replication', d(3, 15), d(5, 31), 80, 'ON_TRACK', 0, 'HIGH'],
-    ['item-4-2-2', 'ph-4-2', 'Kubernetes GitOps & ArgoCD Pipeline', 'Canary deployments, auto-scaling, and telemetry', d(4, 1), d(6, 15), 60, 'ON_TRACK', 0, 'MEDIUM'],
-    ['item-4-3-1', 'ph-4-3', 'Mainframe Legacy Batch Offloading', 'Event-driven sync pipeline and shadow testing', d(6, 1), d(8, 31), 10, 'NOT_STARTED', 0, 'CRITICAL']
+    ['item-4-1-1', 'ph-4-1', 'Multi-Region Terraform Landing Zone', 'Automated AWS/Azure infrastructure provisioning', d(1, 10), d(3, 15), 100, 'GREEN', 0, 'HIGH', 200000],
+    ['item-4-1-2', 'ph-4-1', 'Infrastructure Security Baseline Approved', 'SOC2 / ISO 27001 readiness review', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'HIGH', 70000],
+    ['item-4-2-1', 'ph-4-2', 'Managed PostgreSQL & Redis Clusters', 'High-availability cross-zone database replication', d(3, 15), d(5, 31), 80, 'YELLOW', 0, 'HIGH', 260000],
+    ['item-4-2-2', 'ph-4-2', 'Kubernetes GitOps & ArgoCD Pipeline', 'Canary deployments, auto-scaling, and telemetry', d(4, 1), d(6, 15), 60, 'GREEN', 0, 'MEDIUM', 190000],
+    ['item-4-3-1', 'ph-4-3', 'Mainframe Legacy Batch Offloading', 'Event-driven sync pipeline and shadow testing', d(6, 1), d(8, 31), 10, 'GREEN', 0, 'CRITICAL', 330000]
   ];
   workItemsData.forEach((row) => insertWorkItem.run(...row));
 
@@ -303,7 +306,34 @@ export function seedDatabase(db = getDatabase()) {
   ];
   dependenciesData.forEach((row) => insertDependency.run(...row));
 
-  // 10. Capacity Records — dynamic year
+  // 10. Risks & Issues (RAID-light)
+  const insertRisk = db.prepare(`
+    INSERT INTO risks (id, project_id, title, description, likelihood, impact, status, owner_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const risksData = [
+    ['risk-1', 'proj-1', 'Biometrisk leverantörsberoende', 'En enda leverantör för FIDO2-enclave-attestering; bytkostnad är hög.', 'MEDIUM', 'HIGH', 'OPEN', 'pers-3'],
+    ['risk-2', 'proj-2', 'Försenad clearinghusanslutning', 'FedNow testmiljö tillgänglig först i juni; integrationsfönstret blir kort.', 'HIGH', 'HIGH', 'OPEN', 'pers-11'],
+    ['risk-3', 'proj-3', 'Modellprecision under mål', 'Anomalimodellens precision under 92 % mot regulatoriskt mål.', 'HIGH', 'HIGH', 'OPEN', 'pers-14'],
+    ['risk-4', 'proj-3', 'Utökad backtest-scope vid audit', 'Tredjepartsvalidering kan kräva ytterligare backtestkörningar.', 'MEDIUM', 'MEDIUM', 'CLOSED', 'pers-15'],
+    ['risk-5', 'proj-4', 'Legacy-batchcutover-risk', 'Mainframebatchjobb kan ha dolda beroenden.', 'MEDIUM', 'HIGH', 'OPEN', 'pers-9']
+  ];
+  risksData.forEach((row) => insertRisk.run(...row));
+
+  const insertIssue = db.prepare(`
+    INSERT INTO issues (id, project_id, title, description, severity, status, owner_id, resolved_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const issuesData = [
+    ['issue-1', 'proj-3', 'SAR-dashboard kraschar vid stora fallmängder', 'Minnesläcka vid granskning av mer än 10 000 fall.', 'HIGH', 'OPEN', 'pers-15', null],
+    ['issue-2', 'proj-2', 'SEPA-anslutningen tappar meddelanden under belastning', '0,4 % paketförlust i stress-test.', 'HIGH', 'OPEN', 'pers-12', null],
+    ['issue-3', 'proj-1', 'Design-tokenkonflikter i portal v2', 'Två designsystem samexisterade i webportalen.', 'MEDIUM', 'CLOSED', 'pers-5', d(6, 15)]
+  ];
+  issuesData.forEach((row) => insertIssue.run(...row));
+
+  // 11. Capacity Records — dynamic year
   const insertCapacity = db.prepare(`
     INSERT INTO capacity_records (id, person_id, year_month, capacity_hours, notes)
     VALUES (?, ?, ?, ?, ?)
@@ -315,7 +345,7 @@ export function seedDatabase(db = getDatabase()) {
     insertCapacity.run(`cap-${pId}-${ym(12)}`, pId, ym(12), 120, 'Year-end holiday shutdown');
   });
 
-  // 11. Decision Log — seed with sample strategic decisions
+  // 12. Decision Log — seed with sample strategic decisions
   const insertDecision = db.prepare(`
     INSERT INTO decision_log (id, title, project_id, date, person_id, decision_summary, impact_status)
     VALUES (?, ?, ?, ?, ?, ?, ?)

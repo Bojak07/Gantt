@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.js';
 import { useApp } from '../../context/AppContext.jsx';
 
-// Dynamic defaults anchored to the current date (no hardcoded years)
+// Dynamiska standardvärden förankrade i dagens datum (inga hardkodade år)
 const nextMonthStart = () => {
   const n = new Date();
   const y = n.getFullYear() + (n.getMonth() === 11 ? 1 : 0);
@@ -24,8 +24,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
-  const [status, setStatus] = useState('ON_TRACK');
-  const [health, setHealth] = useState('HEALTHY');
+  const [status, setStatus] = useState('GREEN');
   const [startDate, setStartDate] = useState(nextMonthStart());
   const [endDate, setEndDate] = useState(defaultEnd());
   const [ownerId, setOwnerId] = useState('');
@@ -37,8 +36,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
       setName(initialProject.name || '');
       setCode(initialProject.code || '');
       setDescription(initialProject.description || '');
-      setStatus(initialProject.status || 'ON_TRACK');
-      setHealth(initialProject.health || 'HEALTHY');
+      setStatus(initialProject.status || 'GREEN');
       setStartDate(initialProject.start_date || nextMonthStart());
       setEndDate(initialProject.end_date || defaultEnd());
       setOwnerId(initialProject.owner_id || '');
@@ -47,8 +45,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
       setName('');
       setCode('');
       setDescription('');
-      setStatus('ON_TRACK');
-      setHealth('HEALTHY');
+      setStatus('GREEN');
       setStartDate(nextMonthStart());
       setEndDate(defaultEnd());
       setOwnerId('');
@@ -61,7 +58,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!name.trim() || !code.trim()) {
-      addToast('Project name and code are required.', 'error');
+      addToast('Projektnamn och kod är obligatoriska.', 'error');
       return;
     }
 
@@ -72,7 +69,6 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
         code,
         description,
         status,
-        health,
         start_date: startDate,
         end_date: endDate,
         owner_id: ownerId || null,
@@ -81,10 +77,10 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
 
       if (initialProject?.id) {
         await api.updateProject(initialProject.id, payload);
-        addToast('Project updated successfully!', 'success');
+        addToast('Projektet uppdaterades.', 'success');
       } else {
         await api.createProject(payload);
-        addToast('Project created successfully!', 'success');
+        addToast('Projektet skapades.', 'success');
       }
 
       await refreshAll();
@@ -97,10 +93,10 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete project "${initialProject.name}"? All its phases and work items will be removed.`)) return;
+    if (!window.confirm(`Vill du verkligen ta bort projektet "${initialProject.name}"? Alla dess faser och aktiviteter tas bort.`)) return;
     try {
       await api.deleteProject(initialProject.id);
-      addToast('Project deleted.', 'success');
+      addToast('Projektet togs bort.', 'success');
       await refreshAll();
       onClose();
     } catch (err) {
@@ -114,7 +110,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
         <div className="modal-header">
           <h3 className="modal-title">
             <i className="fa-solid fa-folder-plus" style={{ marginRight: '8px', color: 'var(--primary)' }}></i>
-            {initialProject?.id ? 'Edit Project' : 'New Project'}
+            {initialProject?.id ? 'Redigera projekt' : 'Nytt projekt'}
           </h3>
           <button className="btn-icon" onClick={onClose} type="button">
             <i className="fa-solid fa-xmark"></i>
@@ -125,11 +121,11 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
           <div className="modal-body">
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Project Name *</label>
+                <label className="form-label">Projektnamn *</label>
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. Global Digital Transformation"
+                  placeholder="t.ex. Global Digitalisering"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
@@ -137,11 +133,11 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
               </div>
 
               <div className="form-group">
-                <label className="form-label">Code *</label>
+                <label className="form-label">Kod *</label>
                 <input
                   type="text"
                   className="form-input"
-                  placeholder="e.g. DX-MAIN"
+                  placeholder="t.ex. DX-MAIN"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   required
@@ -150,11 +146,11 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
             </div>
 
             <div className="form-group">
-              <label className="form-label">Description</label>
+              <label className="form-label">Beskrivning</label>
               <textarea
                 className="form-textarea"
                 rows="2"
-                placeholder="Scope, business value, and key outcomes..."
+                placeholder="Omfattning, affärsvärde och nyckelresultat…"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               ></textarea>
@@ -164,61 +160,14 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
               <div className="form-group">
                 <label className="form-label">Status</label>
                 <select className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
-                  <option value="NOT_STARTED">Not Started</option>
-                  <option value="ON_TRACK">On Track</option>
-                  <option value="AT_RISK">At Risk</option>
-                  <option value="DELAYED">Delayed</option>
-                  <option value="COMPLETED">Completed</option>
+                  <option value="GREEN">Grön</option>
+                  <option value="YELLOW">Gul</option>
+                  <option value="RED">Röd</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label className="form-label">Health</label>
-                <select className="form-select" value={health} onChange={(e) => setHealth(e.target.value)}>
-                  <option value="HEALTHY">Healthy</option>
-                  <option value="WARNING">Warning</option>
-                  <option value="CRITICAL">Critical</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Start Date</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">End Date</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label className="form-label">Executive Owner</label>
-                <select className="form-select" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
-                  <option value="">-- Unassigned --</option>
-                  {hierarchyData.people.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.role})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Budget (USD)</label>
+                <label className="form-label">Budget (kr)</label>
                 <input
                   type="number"
                   min="0"
@@ -230,21 +179,55 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
                 />
               </div>
             </div>
+
+            <div className="form-row">
+              <div className="form-group">
+                <label className="form-label">Startdatum</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Slutdatum</label>
+                <input
+                  type="date"
+                  className="form-input"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Ansvarig (person)</label>
+              <select className="form-select" value={ownerId} onChange={(e) => setOwnerId(e.target.value)}>
+                <option value="">-- Ej tilldelad --</option>
+                {hierarchyData.people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.role})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="modal-footer">
             {initialProject?.id && (
               <button type="button" className="btn btn-danger" onClick={handleDelete}>
                 <i className="fa-solid fa-trash-can"></i>
-                <span>Delete</span>
+                <span>Ta bort</span>
               </button>
             )}
             <button type="button" className="btn btn-secondary" onClick={onClose}>
-              Cancel
+              Avbryt
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               <i className="fa-solid fa-floppy-disk"></i>
-              <span>{saving ? 'Saving...' : initialProject?.id ? 'Save Changes' : 'Create Project'}</span>
+              <span>{saving ? 'Sparar…' : initialProject?.id ? 'Spara ändringar' : 'Skapa projekt'}</span>
             </button>
           </div>
         </form>

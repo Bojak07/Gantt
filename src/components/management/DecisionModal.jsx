@@ -40,7 +40,7 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim() || !date) {
-      addToast('Decision title and date are required.', 'error');
+      addToast('Titel och datum är obligatoriska.', 'error');
       return;
     }
 
@@ -57,10 +57,10 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
 
       if (initialDecision?.id) {
         await api.updateDecision(initialDecision.id, payload);
-        addToast('Decision updated.', 'success');
+        addToast('Beslutet uppdaterades.', 'success');
       } else {
         await api.createDecision(payload);
-        addToast('Decision logged.', 'success');
+        addToast('Beslutet loggades.', 'success');
       }
 
       await refreshAll();
@@ -78,7 +78,7 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
         <div className="modal-header">
           <h3 className="modal-title">
             <i className="fa-solid fa-file-signature" style={{ marginRight: '8px', color: 'var(--primary)' }}></i>
-            {initialDecision?.id ? 'Edit Business Decision' : 'Log Business Decision'}
+            {initialDecision?.id ? 'Redigera beslut' : 'Logga beslut'}
           </h3>
           <button className="btn-icon" onClick={onClose} type="button">
             <i className="fa-solid fa-xmark"></i>
@@ -88,11 +88,11 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-group">
-              <label className="form-label">Decision Title *</label>
+              <label className="form-label">Beslutstitel *</label>
               <input
                 type="text"
                 className="form-input"
-                placeholder="e.g. Accelerate ISO 20022 migration timeline"
+                placeholder="T.ex. Beslut om att accelerera ISO 20022-migrationen"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
@@ -101,9 +101,9 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Project</label>
+                <label className="form-label">Projekt</label>
                 <select className="form-select" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                  <option value="">-- No project --</option>
+                  <option value="">-- Inget projekt --</option>
                   {projectsData.projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -113,7 +113,7 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
               </div>
 
               <div className="form-group">
-                <label className="form-label">Date *</label>
+                <label className="form-label">Datum *</label>
                 <input
                   type="date"
                   className="form-input"
@@ -126,9 +126,9 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Person Responsible</label>
+                <label className="form-label">Ansvarig</label>
                 <select className="form-select" value={personId} onChange={(e) => setPersonId(e.target.value)}>
-                  <option value="">-- Unassigned --</option>
+                  <option value="">-- Ej tilldelad --</option>
                   {hierarchyData.people.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name} ({p.role})
@@ -138,21 +138,21 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
               </div>
 
               <div className="form-group">
-                <label className="form-label">Impact / Status</label>
+                <label className="form-label">Påverkan</label>
                 <select className="form-select" value={impactStatus} onChange={(e) => setImpactStatus(e.target.value)}>
-                  <option value="POSITIVE">Positive</option>
+                  <option value="POSITIVE">Positiv</option>
                   <option value="NEUTRAL">Neutral</option>
-                  <option value="NEGATIVE">Negative</option>
+                  <option value="NEGATIVE">Negativ</option>
                 </select>
               </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label">Decision Summary / Rationale</label>
+              <label className="form-label">Sammanfattning / motivering</label>
               <textarea
                 className="form-textarea"
                 rows="3"
-                placeholder="Business rationale, expected impact, and follow-up actions..."
+                placeholder="Affärsmotivering, förväntad påverkan och uppföljning…"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
               ></textarea>
@@ -161,11 +161,11 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
 
           <div className="modal-footer">
             <button type="button" className="btn btn-secondary" onClick={onClose}>
-              Cancel
+              Avbryt
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               <i className="fa-solid fa-floppy-disk"></i>
-              <span>{saving ? 'Saving...' : initialDecision?.id ? 'Save Changes' : 'Log Decision'}</span>
+              <span>{saving ? 'Sparar…' : initialDecision?.id ? 'Spara ändringar' : 'Logga beslut'}</span>
             </button>
           </div>
         </form>

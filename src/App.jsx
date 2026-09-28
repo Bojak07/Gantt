@@ -7,8 +7,14 @@ import PlanView from './components/plan/PlanView.jsx';
 import ResourcesView from './components/resources/ResourcesView.jsx';
 import ManagementView from './components/management/ManagementView.jsx';
 import PresentationView from './components/presentation/PresentationView.jsx';
+import ShareView from './components/share/ShareView.jsx';
 
 export default function App() {
+  // Extern delad länk: standalone read-only vy, ingen app-context
+  if (window.location.pathname.startsWith('/share/')) {
+    return <ShareView />;
+  }
+
   const { currentView } = useApp();
 
   return (

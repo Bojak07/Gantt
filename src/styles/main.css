@@ -234,6 +234,11 @@ html, body {
 .badge-completed { background: var(--status-completed-bg); color: var(--status-completed); border: 1px solid rgba(99, 102, 241, 0.3); }
 .badge-not-started { background: var(--status-not-started-bg); color: var(--status-not-started); border: 1px solid rgba(100, 116, 139, 0.3); }
 
+/* R/G/Y status-badges (kanoniska) */
+.badge-green { background: var(--status-green-bg); color: var(--status-green); border: 1px solid rgba(16, 185, 129, 0.3); }
+.badge-yellow { background: var(--status-yellow-bg); color: var(--status-yellow); border: 1px solid rgba(245, 158, 11, 0.3); }
+.badge-red { background: var(--status-red-bg); color: var(--status-red); border: 1px solid rgba(239, 68, 68, 0.3); }
+
 /* Utilization Badges */
 .badge-overbooked { background: var(--util-overbooked-bg); color: var(--util-overbooked); border: 1px solid rgba(244, 63, 94, 0.3); }
 .badge-optimal { background: var(--util-optimal-bg); color: var(--util-optimal); border: 1px solid rgba(16, 185, 129, 0.3); }

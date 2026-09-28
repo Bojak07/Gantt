@@ -9,7 +9,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
   const [projectId, setProjectId] = useState(defaultProjectId || projectsData.projects[0]?.id || '');
   const [startDate, setStartDate] = useState(`${CURRENT_YEAR}-01-01`);
   const [endDate, setEndDate] = useState(`${CURRENT_YEAR}-03-31`);
-  const [status, setStatus] = useState('NOT_STARTED');
+  const [status, setStatus] = useState('GREEN');
   const [progress, setProgress] = useState(0);
   const [saving, setSaving] = useState(false);
 
@@ -19,14 +19,14 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
       setProjectId(initialPhase.project_id || defaultProjectId || projectsData.projects[0]?.id || '');
       setStartDate(initialPhase.start_date || `${CURRENT_YEAR}-01-01`);
       setEndDate(initialPhase.end_date || `${CURRENT_YEAR}-03-31`);
-      setStatus(initialPhase.status || 'NOT_STARTED');
+      setStatus(initialPhase.status === 'YELLOW' || initialPhase.status === 'RED' ? initialPhase.status : 'GREEN');
       setProgress(initialPhase.progress || initialPhase.computedProgress || 0);
     } else {
       setName('');
       setProjectId(defaultProjectId || projectsData.projects[0]?.id || '');
       setStartDate(`${CURRENT_YEAR}-01-01`);
       setEndDate(`${CURRENT_YEAR}-03-31`);
-      setStatus('NOT_STARTED');
+      setStatus('GREEN');
       setProgress(0);
     }
   }, [initialPhase, defaultProjectId, projectsData.projects, isOpen]);
@@ -36,11 +36,11 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!name.trim()) {
-      addToast('Please enter a phase name.', 'error');
+      addToast('Ange ett fasnamn.', 'error');
       return;
     }
     if (!projectId) {
-      addToast('Please select a project.', 'error');
+      addToast('Välj ett projekt.', 'error');
       return;
     }
 
@@ -57,10 +57,10 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
       if (initialPhase?.id) {
         // Server PUT ignores project_id — phase stays in its original project
         await api.updatePhase(initialPhase.id, basePayload);
-        addToast('Phase updated successfully!', 'success');
+        addToast('Fasen uppdaterades.', 'success');
       } else {
         await api.createPhase({ ...basePayload, project_id: projectId });
-        addToast('Phase created successfully!', 'success');
+        addToast('Fasen skapades.', 'success');
       }
 
       await refreshAll();
@@ -73,10 +73,10 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
   };
 
   const handleDelete = async () => {
-    if (!window.confirm(`Delete phase "${initialPhase.name}"? Work items inside it will be removed too.`)) return;
+    if (!window.confirm(`Ta bort fasen "${initialPhase.name}"? Aktiviteterna i fasen tas också bort.`)) return;
     try {
       await api.deletePhase(initialPhase.id);
-      addToast('Phase deleted.', 'success');
+      addToast('Fasen togs bort.', 'success');
       await refreshAll();
       onClose();
     } catch (err) {
@@ -90,7 +90,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
         <div className="modal-header">
           <h3 className="modal-title">
             <i className="fa-solid fa-layer-group" style={{ marginRight: '8px', color: 'var(--primary)' }}></i>
-            {initialPhase?.id ? 'Edit Phase' : 'New Phase'}
+            {initialPhase?.id ? 'Redigera fas' : 'Ny fas'}
           </h3>
           <button className="btn-icon" onClick={onClose} type="button">
             <i className="fa-solid fa-xmark"></i>
@@ -100,11 +100,11 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
             <div className="form-group">
-              <label className="form-label">Phase Name *</label>
+              <label className="form-label">Fasnamn *</label>
               <input
                 type="text"
                 className="form-input"
-                placeholder="e.g. Integration & Validation"
+                placeholder="t.ex. Integration & verifiering"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -112,7 +112,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
             </div>
 
             <div className="form-group">
-              <label className="form-label">Project *</label>
+              <label className="form-label">Projekt *</label>
               <select
                 className="form-select"
                 value={projectId}
@@ -130,7 +130,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Start Date *</label>
+                <label className="form-label">Startdatum *</label>
                 <input
                   type="date"
                   className="form-input"
@@ -141,7 +141,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
               </div>
 
               <div className="form-group">
-                <label className="form-label">End Date *</label>
+                <label className="form-label">Slutdatum *</label>
                 <input
                   type="date"
                   className="form-input"
@@ -160,11 +160,9 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                 >
-                  <option value="NOT_STARTED">Not Started</option>
-                  <option value="ON_TRACK">On Track</option>
-                  <option value="AT_RISK">At Risk</option>
-                  <option value="DELAYED">Delayed</option>
-                  <option value="COMPLETED">Completed</option>
+                  <option value="GREEN">Grön</option>
+                  <option value="YELLOW">Gul</option>
+                  <option value="RED">Röd</option>
                 </select>
               </div>
 
@@ -188,15 +186,15 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
             {initialPhase?.id && (
               <button type="button" className="btn btn-danger" onClick={handleDelete}>
                 <i className="fa-solid fa-trash-can"></i>
-                <span>Delete</span>
+                <span>Ta bort</span>
               </button>
             )}
             <button type="button" className="btn btn-secondary" onClick={onClose}>
-              Cancel
+              Avbryt
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               <i className="fa-solid fa-floppy-disk"></i>
-              <span>{saving ? 'Saving...' : initialPhase?.id ? 'Save Changes' : 'Create Phase'}</span>
+              <span>{saving ? 'Sparar...' : initialPhase?.id ? 'Spara ändringar' : 'Skapa fas'}</span>
             </button>
           </div>
         </form>

@@ -11,8 +11,16 @@ import WorkItemModal from './WorkItemModal.jsx';
 import PhaseModal from './PhaseModal.jsx';
 import DependencyModal from './DependencyModal.jsx';
 
+// Status är endast GREEN / YELLOW / RED (kanonisk R/G/Y)
+const STATUS_LABELS = { GREEN: 'Grön', YELLOW: 'Gul', RED: 'Röd' };
+
+const normalizeStatus = (status) => {
+  const s = String(status || '').toUpperCase();
+  return s === 'YELLOW' || s === 'RED' ? s : 'GREEN';
+};
+
 export default function PlanView() {
-  const { projectsData, refreshAll, addToast } = useApp();
+  const { projectsData, hierarchyData, selectedProjectId, refreshAll, addToast } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [zoomLevel, setZoomLevel] = useState('YEAR'); // '1M', '3M', '6M', '12M', 'YEAR'
@@ -25,6 +33,8 @@ export default function PlanView() {
   const [editingPhase, setEditingPhase] = useState(null);
   const [defaultProjectId, setDefaultProjectId] = useState(null);
   const [depModalOpen, setDepModalOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('GANTT'); // 'GANTT' | 'TABLE'
+  const [teamFilter, setTeamFilter] = useState('ALL'); // 'ALL' eller ett enskilt team-id
 
   const [expandedProjects, setExpandedProjects] = useState({
     'proj-1': true,
@@ -199,9 +209,10 @@ export default function PlanView() {
           if (phaseExpanded && showItems) {
             phase.workItems.forEach((item) => {
               const itemSearchMatch = !searchQuery || item.name.toLowerCase().includes(searchQuery.toLowerCase()) || item.description?.toLowerCase().includes(searchQuery.toLowerCase());
-              const itemStatusMatch = statusFilter === 'ALL' || item.status === statusFilter;
+              const itemStatusMatch = statusFilter === 'ALL' || normalizeStatus(item.status) === statusFilter;
+              const itemTeamMatch = teamFilter === 'ALL' || (item.assignments || []).some((a) => a.team_id === teamFilter);
 
-              if (itemSearchMatch && itemStatusMatch) {
+              if (itemSearchMatch && itemStatusMatch && itemTeamMatch) {
                 rows.push({
                   type: 'item',
                   id: item.id,
@@ -218,7 +229,29 @@ export default function PlanView() {
     });
 
     return rows;
-  }, [projectsData.projects, expandedProjects, expandedPhases, searchQuery, statusFilter, levelFilter, projectFilter]);
+  }, [projectsData.projects, expandedProjects, expandedPhases, searchQuery, statusFilter, teamFilter, levelFilter, projectFilter]);
+
+  // Aktuellt projekt för tabellvy + .ics-export (delat projektval, fallback till projektfiltret)
+  const activeProjectId = selectedProjectId || (projectFilter !== 'ALL' ? projectFilter : null);
+
+  // Aktivitetsrader för tabellvyn, filtrerade (team + status, AND)
+  const tableRows = useMemo(() => {
+    const scopedProjects = activeProjectId
+      ? projectsData.projects.filter((p) => p.id === activeProjectId)
+      : projectsData.projects;
+    const rows = [];
+    scopedProjects.forEach((project) => {
+      (project.phases || []).forEach((phase) => {
+        (phase.workItems || []).forEach((item) => {
+          if (statusFilter !== 'ALL' && normalizeStatus(item.status) !== statusFilter) return;
+          if (teamFilter !== 'ALL' && !(item.assignments || []).some((a) => a.team_id === teamFilter)) return;
+          rows.push({ phase, item });
+        });
+      });
+    });
+    rows.sort((a, b) => String(a.item.start_date || '').localeCompare(String(b.item.start_date || '')));
+    return rows;
+  }, [projectsData.projects, activeProjectId, statusFilter, teamFilter]);
 
   // Dependency coordinate map for SVG arrows inside current viewport
   const dependencyLines = useMemo(() => {
@@ -301,10 +334,10 @@ export default function PlanView() {
   };
 
   const handleDeleteItem = async (item) => {
-    if (!window.confirm(`Delete "${item.name}"? This cannot be undone.`)) return;
+    if (!window.confirm(`Ta bort "${item.name}"? Detta kan inte ångras.`)) return;
     try {
       await api.deleteWorkItem(item.id);
-      addToast('Work item deleted.', 'success');
+      addToast('Aktiviteten togs bort.', 'success');
       await refreshAll();
     } catch (err) {
       addToast(err.message, 'error');
@@ -312,20 +345,14 @@ export default function PlanView() {
   };
 
   const getStatusBadge = (status) => {
-    const norm = (status || 'NOT_STARTED').toLowerCase().replace('_', '-');
-    const label = (status || 'NOT_STARTED').replace('_', ' ');
-    return <span className={`badge badge-${norm}`}>{label}</span>;
+    const norm = normalizeStatus(status);
+    return <span className={`badge badge-${norm.toLowerCase()}`}>{STATUS_LABELS[norm]}</span>;
   };
 
-  const getStatusBarClass = (status) => {
-    const norm = (status || 'NOT_STARTED').toLowerCase().replace('_', '-');
-    return `gantt-bar-${norm}`;
-  };
+  const getStatusBarClass = (status) => `gantt-bar-${normalizeStatus(status).toLowerCase()}`;
 
-  const getMilestoneClass = (status) => {
-    const norm = (status || 'NOT_STARTED').toLowerCase().replace('_', '-');
-    return `milestone-${norm}`;
-  };
+  // Milstolpar får alltid egen mörk/neutral diamantfärg, oberoende av status
+  const getMilestoneClass = () => 'milestone-neutral';
 
   const isZoomWindowed = zoomLevel === '1M' || zoomLevel === '3M' || zoomLevel === '6M';
   const maxOffset = zoomLevel === '1M' ? 11 : zoomLevel === '3M' ? 3 : zoomLevel === '6M' ? 1 : 0;
@@ -335,12 +362,30 @@ export default function PlanView() {
       {/* Gantt Toolbar */}
       <div className="gantt-toolbar">
         <div className="toolbar-left">
+          {/* Vyväxling Gantt / Tabell */}
+          <div className="zoom-switcher">
+            <button
+              type="button"
+              className={`zoom-btn ${viewMode === 'GANTT' ? 'active' : ''}`}
+              onClick={() => setViewMode('GANTT')}
+            >
+              <i className="fa-solid fa-chart-gantt" style={{ marginRight: '4px' }}></i>Gantt
+            </button>
+            <button
+              type="button"
+              className={`zoom-btn ${viewMode === 'TABLE' ? 'active' : ''}`}
+              onClick={() => setViewMode('TABLE')}
+            >
+              <i className="fa-solid fa-table-list" style={{ marginRight: '4px' }}></i>Tabell
+            </button>
+          </div>
+
           <div className="search-input-wrapper">
             <i className="fa-solid fa-magnifying-glass"></i>
             <input
               type="text"
               className="search-input"
-              placeholder="Search tasks..."
+              placeholder="Sök aktiviteter..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -352,12 +397,22 @@ export default function PlanView() {
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
-            <option value="ALL">All Statuses</option>
-            <option value="ON_TRACK">On Track</option>
-            <option value="AT_RISK">At Risk</option>
-            <option value="DELAYED">Delayed</option>
-            <option value="COMPLETED">Completed</option>
-            <option value="NOT_STARTED">Not Started</option>
+            <option value="ALL">Alla statusar</option>
+            <option value="GREEN">Grön</option>
+            <option value="YELLOW">Gul</option>
+            <option value="RED">Röd</option>
+          </select>
+
+          <select
+            className="form-select"
+            style={{ width: '150px', padding: '5px 8px', fontSize: '12px' }}
+            value={teamFilter}
+            onChange={(e) => setTeamFilter(e.target.value)}
+          >
+            <option value="ALL">Alla teams</option>
+            {hierarchyData.teams.map((t) => (
+              <option key={t.id} value={t.id}>{t.name}</option>
+            ))}
           </select>
 
           <select
@@ -366,10 +421,10 @@ export default function PlanView() {
             value={levelFilter}
             onChange={(e) => setLevelFilter(e.target.value)}
           >
-            <option value="ALL">All Levels</option>
-            <option value="PROJECTS">Projects Only</option>
-            <option value="PHASES">Phases Only</option>
-            <option value="TASKS">Tasks Only</option>
+            <option value="ALL">Alla nivåer</option>
+            <option value="PROJECTS">Endast projekt</option>
+            <option value="PHASES">Endast faser</option>
+            <option value="TASKS">Endast aktiviteter</option>
           </select>
 
           <select
@@ -378,17 +433,17 @@ export default function PlanView() {
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
           >
-            <option value="ALL">All Projects</option>
+            <option value="ALL">Alla projekt</option>
             {projectsData.projects.map((p) => (
               <option key={p.id} value={p.id}>{p.name}</option>
             ))}
           </select>
 
-          <button className="btn btn-secondary" style={{ padding: '5px 8px', fontSize: '11px' }} onClick={expandAll} title="Expand All">
+          <button className="btn btn-secondary" style={{ padding: '5px 8px', fontSize: '11px' }} onClick={expandAll} title="Expandera alla">
             <i className="fa-solid fa-angles-down"></i>
           </button>
 
-          <button className="btn btn-secondary" style={{ padding: '5px 8px', fontSize: '11px' }} onClick={collapseAll} title="Collapse All">
+          <button className="btn btn-secondary" style={{ padding: '5px 8px', fontSize: '11px' }} onClick={collapseAll} title="Hopfäll alla">
             <i className="fa-solid fa-angles-up"></i>
           </button>
         </div>
@@ -447,38 +502,115 @@ export default function PlanView() {
                 className={`zoom-btn ${zoomLevel === mode ? 'active' : ''}`}
                 onClick={() => handleZoomChange(mode)}
               >
-                {mode === 'YEAR' ? 'Fit Year' : mode}
+                {mode === 'YEAR' ? 'Årsöversikt' : mode}
               </button>
             ))}
           </div>
 
+          {activeProjectId && (
+            <a
+              className="btn btn-secondary"
+              style={{ padding: '5px 10px', fontSize: '12px', textDecoration: 'none' }}
+              href={api.milestonesIcsUrl(activeProjectId)}
+              download
+              title="Hämta kalenderfil (.ics) med projektets milstolpar"
+            >
+              <i className="fa-solid fa-calendar-download"></i>
+              <span>Hämta kalender (.ics)</span>
+            </a>
+          )}
+
           <button className="btn btn-primary" style={{ padding: '5px 10px', fontSize: '12px' }} onClick={() => handleAddPhase()}>
             <i className="fa-solid fa-layer-group"></i>
-            <span>Phase</span>
+            <span>Fas</span>
           </button>
 
           <button className="btn btn-primary" style={{ padding: '5px 10px', fontSize: '12px' }} onClick={() => handleAddNew()}>
             <i className="fa-solid fa-plus"></i>
-            <span>Task</span>
+            <span>Aktivitet</span>
           </button>
 
           <button className="btn btn-secondary" style={{ padding: '5px 10px', fontSize: '12px' }} onClick={() => setDepModalOpen(true)}>
             <i className="fa-solid fa-arrow-right-long"></i>
-            <span>Dependency</span>
+            <span>Beroende</span>
           </button>
         </div>
       </div>
 
-      {/* Main Split Pane */}
+      {viewMode === 'TABLE' ? (
+        /* Tabellvy över aktiviteterna (per valt projekt) */
+        <div className="plan-table-wrapper">
+          <table className="plan-table">
+            <thead>
+              <tr>
+                <th className="pt-name">Aktivitet</th>
+                <th className="pt-date">Start</th>
+                <th className="pt-date">Slut</th>
+                <th className="pt-num">Progress %</th>
+                <th className="pt-person">Ansvarig</th>
+                <th className="pt-team">Team</th>
+                <th className="pt-num">Budget</th>
+                <th className="pt-num">Resursbehov (h)</th>
+                <th className="pt-status">Status</th>
+                <th className="pt-deps">Beror på</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="pt-empty">
+                    Inga aktiviteter matchar filtren.
+                  </td>
+                </tr>
+              ) : (
+                tableRows.map(({ phase, item }) => {
+                  const teams = [...new Set((item.assignments || []).map((a) => a.team_name).filter(Boolean))];
+                  const predecessors = (item.dependencies || [])
+                    .map((depId) => projectsData.flatWorkItems.find((i) => i.id === depId)?.name)
+                    .filter(Boolean);
+                  return (
+                    <tr
+                      key={item.id}
+                      title="Klicka för att redigera aktiviteten"
+                      onClick={() => { setEditingItem(item); setModalOpen(true); }}
+                    >
+                      <td className="pt-name">
+                        <span className="pt-name-cell">
+                          {item.is_milestone
+                            ? <i className="fa-solid fa-diamond table-milestone-icon" title="Milstolpe"></i>
+                            : <i className="fa-solid fa-check-circle table-task-icon"></i>}
+                          <span className="pt-name-text">
+                            <span className="pt-item-name">{item.name}</span>
+                            <span className="pt-item-phase">{phase.name}</span>
+                          </span>
+                        </span>
+                      </td>
+                      <td className="pt-date">{formatShortDate(item.start_date)}</td>
+                      <td className="pt-date">{item.is_milestone ? '–' : formatShortDate(item.end_date)}</td>
+                      <td className="pt-num">{item.progress || 0}%</td>
+                      <td className="pt-person">{item.primaryAssignee || '–'}</td>
+                      <td className="pt-team">{teams.length > 0 ? teams.join(', ') : '–'}</td>
+                      <td className="pt-num">{(Number(item.budget) || 0).toLocaleString('sv-SE')} kr</td>
+                      <td className="pt-num">{item.allocatedHours || 0}</td>
+                      <td className="pt-status">{getStatusBadge(item.status)}</td>
+                      <td className="pt-deps">{predecessors.length > 0 ? predecessors.join(', ') : '–'}</td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
       <div className="gantt-split-pane">
         {/* Left Hierarchy Tree Panel */}
         <div className="gantt-tree-panel">
           <div className="tree-header-row">
-            <span className="tree-header-col-name">Project / Phase / Task</span>
-            <span className="tree-header-col-state">State</span>
-            <span className="tree-header-col-dates">Dates</span>
-            <span className="tree-header-col-progress">Done</span>
-            <span className="tree-header-col-assignee">Lead</span>
+            <span className="tree-header-col-name">Projekt / Fas / Aktivitet</span>
+            <span className="tree-header-col-state">Status</span>
+            <span className="tree-header-col-dates">Datum</span>
+            <span className="tree-header-col-progress">Klart</span>
+            <span className="tree-header-col-assignee">Ansvarig</span>
           </div>
 
           <div className="tree-body" ref={treePanelRef} onScroll={handleTreeScroll}>
@@ -508,7 +640,7 @@ export default function PlanView() {
                     </div>
                     <div className="tree-meta-progress">{p.computedProgress || 0}%</div>
                     <div className="tree-meta-assignee">
-                      <span className="avatar" title={p.owner_name || 'Executive Owner'}>
+                      <span className="avatar" title={p.owner_name || 'Exekutiv ägare'}>
                         {p.owner_avatar || 'EX'}
                       </span>
                     </div>
@@ -577,7 +709,7 @@ export default function PlanView() {
                   </div>
                   <span
                     className="tree-row-action"
-                    title="Delete task"
+                    title="Ta bort aktivitet"
                     onClick={(e) => { e.stopPropagation(); handleDeleteItem(item); }}
                   >
                     <i className="fa-solid fa-trash-can"></i>
@@ -677,7 +809,7 @@ export default function PlanView() {
                           width: `${coords.widthPct}%`,
                           top: '17px'
                         }}
-                        title={`${p.name}\nState: ${p.status}\nProgress: ${p.computedProgress || 0}%`}
+                        title={`${p.name}\nStatus: ${STATUS_LABELS[normalizeStatus(p.status)]}\nProgress: ${p.computedProgress || 0}%`}
                       ></div>
                     </div>
                   );
@@ -705,7 +837,7 @@ export default function PlanView() {
                           width: `${coords.widthPct}%`,
                           top: '19px'
                         }}
-                        title={`${ph.name}\nState: ${ph.status}\nProgress: ${ph.computedProgress || 0}%`}
+                        title={`${ph.name}\nStatus: ${STATUS_LABELS[normalizeStatus(ph.status)]}\nProgress: ${ph.computedProgress || 0}%`}
                       ></div>
                     </div>
                   );
@@ -733,7 +865,7 @@ export default function PlanView() {
                           left: `calc(${coords.leftPct}% - 8px)`,
                           top: '15px'
                         }}
-                        title={`Milestone: ${item.name}\nState: ${item.status}\nDate: ${formatShortDate(item.start_date)}`}
+                        title={`Milstolpe: ${item.name}\nStatus: ${STATUS_LABELS[normalizeStatus(item.status)]}\nDatum: ${formatShortDate(item.start_date)}`}
                         onClick={(e) => handleEditItem(item, e)}
                       ></div>
                     </div>
@@ -749,7 +881,7 @@ export default function PlanView() {
                         width: `${coords.widthPct}%`,
                         top: '12px'
                       }}
-                      title={`${item.name}\nState: ${item.status}\nDates: ${item.start_date} to ${item.end_date}\nProgress: ${item.progress}%\nAssignee: ${item.primaryAssignee}`}
+                      title={`${item.name}\nStatus: ${STATUS_LABELS[normalizeStatus(item.status)]}\nDatum: ${item.start_date} – ${item.end_date}\nProgress: ${item.progress}%\nAnsvarig: ${item.primaryAssignee}`}
                       onClick={(e) => handleEditItem(item, e)}
                     >
                       <div className="gantt-bar-progress" style={{ width: `${item.progress}%` }}></div>
@@ -762,6 +894,7 @@ export default function PlanView() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Modal */}
       <WorkItemModal

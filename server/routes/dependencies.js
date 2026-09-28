@@ -47,6 +47,12 @@ router.post('/', (req, res) => {
       ON CONFLICT(predecessor_id, successor_id) DO UPDATE SET type = excluded.type
     `).run(id, predecessor_id, successor_id, type || 'FS');
 
+    const proj = db.prepare(`
+      SELECT DISTINCT ph.project_id FROM work_items w JOIN phases ph ON w.phase_id = ph.id
+      WHERE w.id IN (?, ?)
+    `).all(predecessor_id, successor_id);
+    proj.forEach((row) => db.prepare("UPDATE projects SET updated_at = datetime('now') WHERE id = ?").run(row.project_id));
+
     logChange(db, 'DEPENDENCY', id, 'CREATE', `Created dependency: ${predecessor_id} -> ${successor_id}`);
     const created = db.prepare('SELECT * FROM dependencies WHERE id = ?').get(id);
     res.status(201).json(created);
@@ -59,7 +65,15 @@ router.delete('/:id', (req, res) => {
   try {
     const { id } = req.params;
     const db = getDatabase();
+    const depRow = db.prepare('SELECT predecessor_id, successor_id FROM dependencies WHERE id = ?').get(id);
     db.prepare('DELETE FROM dependencies WHERE id = ?').run(id);
+    if (depRow) {
+      const proj = db.prepare(`
+        SELECT DISTINCT ph.project_id FROM work_items w JOIN phases ph ON w.phase_id = ph.id
+        WHERE w.id IN (?, ?)
+      `).all(depRow.predecessor_id, depRow.successor_id);
+      proj.forEach((row) => db.prepare("UPDATE projects SET updated_at = datetime('now') WHERE id = ?").run(row.project_id));
+    }
     logChange(db, 'DEPENDENCY', id, 'DELETE', `Deleted dependency ${id}`);
     res.json({ success: true, deletedId: id });
   } catch (err) {

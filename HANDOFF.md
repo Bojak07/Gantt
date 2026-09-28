@@ -1,90 +1,68 @@
-# Agent Handoff — Plan.md Realignment
+# Agent Handoff — Implementationsplan (Project Planning Hub)
 
-Date: 2026-09-25 · Branch: `main` (uncommitted working-tree changes on top of `98b47c4`)
+Date: 2026-09-28 (uppdaterad) · Baseline: `npm test` 20/20 pass, `npm run build` clean,
+`node scripts/smoke.mjs` all checks pass, Node v24.19.0.
+Plan: se `IMPL_PLAN.md`. Denna fil är statusspårare + API-kontrakt.
 
 ## Mission
 
-Implement `Plan.md`: Monday.com-inspired light theme, dynamic relative dates (no hardcoded
-`2025`), decentralized CRUD, Leadership Management View with Business Decision Log,
-R/G/Y utilization rules, and day-based monthly capacity proration.
+Implementera `IMPL_PLAN.md` (T4-lämning): R/G/Y-status, portfölj med sök/filter/kort,
+Gantt-tabell + aktivitetsbudget, 4-nivå-resursvy, presentation med sektioner + PDF,
+RAID-light, tokeniserad read-only share, .ics-export, docker, README/API-dok.
 
-## Status: complete — code done, all headless verification passed; a visual browser spot-check is the only remaining human task
+## Fastslagna beslut (rör ej)
 
-### ✅ Verified this session (state re-confirmed, not just trusted)
+- Status = **GREEN / YELLOW / RED** (DB-värden) för projects, phases, work_items. Progress = eget %fält.
+- Inget mörkt läge. Presentation = femte fliken.
+- Resurshierarki = exakt Domain → Tribe → Team → Resurs (person). Ingen "specialist"-roll.
+- Beroende = enkel FS-länk aktivitet→aktivitet. Ingen critical path / drag-drop / auto-scheduling.
+- All användartext på svenska. Share = strikt read-only.
 
-- `npm test` → **14/14 pass**; `npm run build` → clean (51 modules), `dist/` regenerated.
-- `tokens.css` on disk confirmed via `md5sum`/`sed` to match the previous handoff
-  (`:root` = full light Monday.com palette, `[data-theme="dark"]` = ported Executive Slate
-  + `--util-high: #f59e0b`; obsolete `[data-theme="light"]` block removed).
-- Every Plan.md frontend feature re-verified by targeted grep:
-  - `PlanView.jsx`: Level filter, Project filter, dynamic `< year >` nav, wheel zoom
-    (`1M↔3M↔6M↔12M↔Fit Year` with offset preservation), `PX_PER_DAY` horizontal scroll.
-  - `PortfolioView.jsx`: summary cards + project table + `ProjectModal` ("+ New Project").
-  - `ResourcesView.jsx`: R/G/Y `util-badge-box` matrix, working-days chips, day-based
-    capacity formula `(weekly ÷ 5) × working days`, Add Specialist / Add Squad + editors.
-  - `ManagementView.jsx`: all 6 briefing sections (delivery status, key milestones,
-    top risks, critical dependencies, Resursläge, Business Decision Log) + `DecisionModal`
-    add/edit.
-  - `ThemeContext.jsx`: default `'light'`, sets `data-theme`, toggle both ways.
-  - Server side: covered by the 14 passing tests (day-based capacity, decision_log
-    schema/seed/CRUD, dynamic date anchors, e2e flow).
+## Uppgiftsstatus (IMPL_PLAN.md avsnitt 5) — NU
 
-### ✅ Fixed this session (the flagged dark-mode gap)
+| # | Uppgift | Status |
+|---|---------|--------|
+| 1 | Portföljvy (sök, filter, kort, skapa, klick→projekt) | ✅ klar |
+| 2 | Plan/Gantt (tabellvy, budget, zoom 1M/3M/6M/12M/År, filter, beroendepilar + kolumn) | ✅ klar |
+| 3 | Resurser (4-nivå i UI, tilldelning, behov per team över tid) | ✅ klar |
+| 4 | Management + Presentation (4 sektioner, helskärm, PDF via skrivdialog, "Starta presentation") | ✅ klar |
+| 5 | RAID-light + beslutslogg (risks/issues routes + UI, decisions `?project_id=`) | ✅ klar |
+| 6 | Extern share (token, `/share/:token` read-only, SPA-fallback) + .ics-export + **share-knapp i Management** | ✅ klar |
+| 7 | Docker (Dockerfile, Dockerfile.frontend, nginx.conf, docker-compose.yml, .env/.env.example) + README + API-dok + seed | ✅ klar — `docker compose up --build` verifierad live (se nedan) |
+| 8 | Jira-stub (valfritt) | ⬜ ej gjord (valfritt, ej startat) |
 
-Tokenized the remaining hardcoded colors that could break dark/light mode, in
-`src/styles/gantt.css` and `src/styles/main.css`:
+**Docker verifierad live (2026-09-28)**: `docker compose up --build` — backend healthy,
+UI 200 på **http://localhost:8081**, API-proxy OK (4 projekt), `/share/:token`-fallback OK.
+Två saker att veta:
+- `Index.html` → `index.html` (git mv): Vite i Linux-containern är case-känslig och
+  hittar bara `index.html` (Windows-lokalt bygg gick igenom med versal I).
+- Port 8080 är upptagen av `stoat-caddy-1` på denna maskin → `FRONTEND_PORT=8081` i
+  `.env` (konfigurerbart via `.env`; default i `.env.example` är 8080).
 
-| File | Change |
-|---|---|
-| `tokens.css` | Added `--brand-accent` + `--brand-title-gradient` to both themes (light: `#005fc2`/dark-slate gradient so brand text has contrast on white; dark: original `#60a5fa → #c084fc`) |
-| `main.css` | `.brand-title` → `var(--brand-title-gradient)`; `.brand-tag` → `var(--primary-light)` bg, `var(--brand-accent)` text, `var(--primary)` border (was low-contrast `#60a5fa` on white in light mode) |
-| `gantt.css` | `.gantt-bracket-project` → `var(--color-project)`; `.gantt-bracket-phase` → `var(--color-phase)` (incl. arrow triangles); `.gantt-milestone-diamond` border `#fff` → `var(--bg-primary)`; `.dependency-line` stroke → `var(--text-muted)`; `.tree-row.selected` tint → `var(--primary-light)` |
+## Värt att veta
 
-Deliberately **kept** as fixed colors (work in both themes): status bar/milestone
-gradients, white text on colored bars, TODAY marker red, brand-icon/avatar gradients,
-semi-transparent colored badge borders sitting on token backgrounds.
+- **Smoke-test**: `node scripts/smoke.mjs` startar servern (direct-run-på, som i docker)
+  på port 3999, verifierar enriched projects, share read-only (inkl. att PUT på
+  `/api/share/:token` nekas), ICS (CRLF + VEVENT), risks/issues CRUD, decisions-filter.
+- **Share-knapp** (ny i denna pass): ManagementView → "Dela projekt" (endast när ett
+  projekt är valt) → modal med länk `window.location.origin + /share/:token` + kopiera.
+  ShareView renderas standalone på `/share/`-rutor (App.jsx). Nginx har SPA-fallback
+  (`try_files $uri $uri/ /index.html`) så länkar fungerar i docker; Vite gör samma i dev.
+- **Docker-layout**: backend `node:24-alpine` (`npm ci --omit=dev`), frontend multi-stage
+  (vite build → `nginx:1.27-alpine`), compose: backend :3001 (healthcheck wget, volume
+  `./server/db:/app/server/db` för SQLite-persistens) + frontend :8080 (SPA + /api-proxy
+  till `backend:3001`). `PORT` i `.env` = host-port för API. `.dockerignore` utesluter
+  node_modules/dist/db-filer/.env.
+- **DB**: `server/db/gantt_platform.db` (SQLite, `node:sqlite`, Node ≥ 22.13).
+  Auto-seeds när tom; `POST /api/demo/reset` återseedar; "Återställ demo" i header.
+  Testkörs re-seedat — ändrad .db är normal.
+- **Dev utan docker**: `npm run dev` = server :3001 + vite :5173 (proxy /api).
+- **README.md**: start (docker + npm), 5–7 min demo-flöde steg-för-steg, kända
+  begränsningar, komplett API-tabell. Skrivs på svenska.
+- Filer att behålla: `IMPL_PLAN.md`, `HANDOFF.md`, `Plan.md` (arkiverat), `README.md`.
 
-Cross-check after edits: a throwaway Node script confirmed **all 60 distinct `var(--…)`
-references** across `src/styles/*.css` and `src/**/*.jsx` are defined in **both**
-`:root` and `[data-theme="dark"]` (63/64 tokens defined). Script deleted after use.
+## Nästa steg (om mer arbete behövs)
 
-## ✅ Remaining work completed (2026-09-25, headless verification)
-
-No browser exists in the agent sessions, so the Plan.md "Manual & Interactive
-Verification" list was verified as far as HTTP can reach:
-
-- `npm test` → 14/14 pass; `npm run build` → clean (51 modules).
-- **Live API pass** (server on :3001, 15/15 checks): seeded hierarchy/projects/decisions;
-  all scheduled dates live in the current year; day-based capacity formula
-  `(weekly/5) × workingDays` re-verified per person-month against an independent
-  recompute; R/G/Y status rules (>100 OVERBOOKED / 90–100 HIGH / <90 OPTIMAL) with the
-  seed exercising all three states; team/tribe/domain/portfolio aggregates;
-  create-project (auto default phase), create-person, create-task-with-assignment
-  (reflected in the September capacity cell), decision add/list/edit/delete with
-  project/person joins, audit-history entries, and demo/reset restoring the clean seed.
-- **Vite dev pass** (12/12 checks): SPA served on :5173, `/api/*` proxied to :3001,
-  `tokens.css` served with light `:root` default + `[data-theme="dark"]` + R/G/Y tokens,
-  `ThemeContext` default state `light`.
-- Production `dist/` CSS confirmed to contain both theme blocks and the exact light/dark
-  utilization + brand-gradient values.
-- `tests/e2e_api.test.js` step 10 now asserts the post-reset people count against the
-  seeded baseline captured at test start (no hardcoded `16`), so adding seeded people
-  can no longer break it.
-
-### Still needs a human eyeball (visual only)
-
-Run `npm run dev` and glance at: header brand contrast in light mode, dark-mode toggle
-across all five views, zoom stepping `1M→3M→6M→12M→Fit Year`, and the Level/Project
-filters. Everything behind those UIs (data, CRUD, capacity, decisions) is verified above.
-
-## Operational notes
-
-- DB: `server/db/gantt_platform.db` (SQLite, WAL). Auto-seeds when empty;
-  `POST /api/demo/reset` re-seeds. Test runs re-seed with current-year (2026) dates —
-  the modified `.db` in git status is expected/normal.
-- `npm test` is safe with or without `npm run dev` active.
-- Untracked files to keep: `Plan.md`, `HANDOFF.md`, the 4 modal components,
-  `management.css`, `portfolio.css`.
-- Tooling quirk (observed in the 2nd session): `read_file` served stale cached content
-  for `tokens.css`. If file reads look inconsistent with `git status`/`git diff`, verify
-  with `md5sum` + `sed`/`grep` in the terminal before trusting the read.
+1. (Valfritt) Uppgift 8: Jira-stub — mock/import av Jira-nycklar till aktiviteter.
+2. Eventuell städning: `[data-theme="dark"]`-CSS kvar som dead code i tokens/main.css.
+3. Om tid: test för share-knappens modal (frontendentest finns ej i projektet idag).

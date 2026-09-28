@@ -28,6 +28,13 @@ export function getDatabase() {
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf-8');
   dbInstance.exec(schemaSql);
 
+  // Idempotenta migrationer för befintliga DB-filer (schema.sql är IF NOT EXISTS)
+  const projectCols = dbInstance.prepare('PRAGMA table_info(projects)').all().map((c) => c.name);
+  if (projectCols.includes('health')) dbInstance.exec('ALTER TABLE projects DROP COLUMN health');
+  if (!projectCols.includes('updated_at')) dbInstance.exec("ALTER TABLE projects ADD COLUMN updated_at TEXT DEFAULT (datetime('now'))");
+  const itemCols = dbInstance.prepare('PRAGMA table_info(work_items)').all().map((c) => c.name);
+  if (!itemCols.includes('budget')) dbInstance.exec('ALTER TABLE work_items ADD COLUMN budget REAL DEFAULT 0.0');
+
   return dbInstance;
 }
 

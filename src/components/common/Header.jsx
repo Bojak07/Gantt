@@ -1,14 +1,12 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
-import { useTheme } from '../../context/ThemeContext.jsx';
 
 export default function Header() {
   const { currentView, setCurrentView, resetDemo, refreshAll, loading } = useApp();
-  const { theme, toggleTheme } = useTheme();
   const [resetting, setResetting] = useState(false);
 
   const handleReset = async () => {
-    if (window.confirm('Reset all demo data back to the clean enterprise initial state?')) {
+    if (window.confirm('Vill du återställa all demo-data till ursprungligt skick?')) {
       setResetting(true);
       await resetDemo();
       setResetting(false);
@@ -16,9 +14,9 @@ export default function Header() {
   };
 
   const navItems = [
-    { id: 'portfolio', label: 'Portfolio', icon: 'fa-chart-pie' },
-    { id: 'plan', label: 'Plan (Gantt)', icon: 'fa-chart-gantt' },
-    { id: 'resources', label: 'Resources', icon: 'fa-users-gear' },
+    { id: 'portfolio', label: 'Portfölj', icon: 'fa-chart-pie' },
+    { id: 'plan', label: 'Plan', icon: 'fa-chart-gantt' },
+    { id: 'resources', label: 'Resurser', icon: 'fa-users-gear' },
     { id: 'management', label: 'Management', icon: 'fa-sliders' },
     { id: 'presentation', label: 'Presentation', icon: 'fa-display' }
   ];
@@ -61,27 +59,19 @@ export default function Header() {
           className="btn btn-secondary"
           onClick={handleReset}
           disabled={resetting || loading}
-          title="Restore standard demo data in SQLite"
+          title="Återställ standarddemo-data i SQLite"
         >
           <i className={`fa-solid fa-arrow-rotate-left ${resetting ? 'fa-spin' : ''}`}></i>
-          <span>{resetting ? 'Resetting...' : 'Reset Demo'}</span>
+          <span>{resetting ? 'Återställer…' : 'Återställ demo'}</span>
         </button>
 
         <button
           className="btn btn-icon"
           onClick={refreshAll}
           disabled={loading}
-          title="Refresh Data from Server"
+          title="Uppdatera data från servern"
         >
           <i className={`fa-solid fa-arrows-rotate ${loading ? 'fa-spin' : ''}`}></i>
-        </button>
-
-        <button
-          className="btn btn-icon"
-          onClick={toggleTheme}
-          title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-        >
-          <i className={`fa-solid ${theme === 'dark' ? 'fa-sun' : 'fa-moon'}`}></i>
         </button>
       </div>
     </header>

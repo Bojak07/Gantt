@@ -1,0 +1,264 @@
+/* Share-sida (standalone, /share/:token) — ren, ljus, endast läsbar */
+
+.share-view {
+  min-height: 100vh;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: var(--font-sans, system-ui, -apple-system, 'Segoe UI', sans-serif);
+  padding: 0 0 40px;
+}
+
+.share-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  gap: 14px;
+  color: var(--text-secondary);
+  font-size: 15px;
+}
+
+.share-center i {
+  font-size: 30px;
+  color: var(--text-muted);
+}
+
+.share-banner {
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: sticky;
+  top: 0;
+}
+
+.share-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 28px 32px 8px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.share-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 24px;
+  font-weight: 800;
+  margin: 0 0 6px;
+}
+
+.share-subtitle {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  max-width: 720px;
+}
+
+.share-section {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 18px 32px;
+}
+
+.share-section h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0 0 12px;
+  color: var(--text-primary);
+}
+
+.share-section h2 i {
+  color: var(--primary, #4c6ef5);
+}
+
+.share-section h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin: 0 0 8px;
+}
+
+.share-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.share-fact {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.share-fact-label {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+}
+
+.share-fact-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.share-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.share-table th {
+  text-align: left;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  padding: 10px 12px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  white-space: nowrap;
+}
+
+.share-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-subtle, var(--border-color));
+  color: var(--text-secondary);
+}
+
+.share-table tr:last-child td {
+  border-bottom: none;
+}
+
+.share-milestone-icon {
+  color: var(--text-muted);
+  margin-right: 6px;
+  font-size: 10px;
+}
+
+.share-deps {
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.share-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.share-team-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 10px 14px;
+}
+
+.share-team-name {
+  font-size: 13px;
+  font-weight: 800;
+  margin-bottom: 4px;
+}
+
+.share-team-people {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.share-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 800px) {
+  .share-two-col {
+    grid-template-columns: 1fr;
+  }
+}
+
+.share-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.share-list li {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.share-state {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  border-radius: 10px;
+  padding: 1px 8px;
+  margin-right: 8px;
+}
+
+.share-state-open {
+  background: var(--status-yellow-bg);
+  color: var(--status-yellow);
+}
+
+.share-state-closed {
+  background: var(--status-green-bg);
+  color: var(--status-green);
+}
+
+.share-decision-date {
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-right: 8px;
+  white-space: nowrap;
+}
+
+.share-muted {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.share-footer {
+  max-width: 1200px;
+  margin: 24px auto 0;
+  padding: 0 32px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

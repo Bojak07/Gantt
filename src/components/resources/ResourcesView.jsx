@@ -357,19 +357,19 @@ export default function ResourcesView() {
       {/* Page Header with direct Add actions (Decentralized CRUD: People & Teams live here) */}
       <div className="resource-page-header">
         <div>
-          <h2 className="resource-page-title">Resources &amp; Capacity</h2>
+          <h2 className="resource-page-title">Resurser &amp; kapacitet</h2>
           <span className="resource-page-subtitle">
-            Specialists, squads &amp; day-based monthly capacity for {year} — (weekly hours ÷ 5) × working days
+            Domain → Tribe → Team → Resurs · dagbaserad månadskapacitet för {year} — (timmar/vecka ÷ 5) × arbetsdagar
           </span>
         </div>
         <div className="resource-add-actions">
           <button type="button" className="btn btn-add" onClick={() => openPersonModal('create')}>
             <i className="fa-solid fa-user-plus"></i>
-            <span>Add Specialist</span>
+            <span>Lägg till resurs</span>
           </button>
           <button type="button" className="btn btn-add" onClick={() => openTeamModal('create')}>
             <i className="fa-solid fa-people-group"></i>
-            <span>Add Squad</span>
+            <span>Lägg till team</span>
           </button>
         </div>
       </div>
@@ -378,38 +378,38 @@ export default function ResourcesView() {
       <div className="resource-kpi-grid">
         <div className="kpi-card">
           <div className="kpi-header">
-            <span>Total Available Capacity</span>
+            <span>Total tillgänglig kapacitet</span>
             <i className="fa-solid fa-clock"></i>
           </div>
-          <div className="kpi-value">{summaryMetrics.totalCapacityHours.toLocaleString()} hrs</div>
-          <div className="kpi-subtitle">Across {summaryMetrics.headcount} active professionals</div>
+          <div className="kpi-value">{summaryMetrics.totalCapacityHours.toLocaleString('sv-SE')} h</div>
+          <div className="kpi-subtitle">Bland {summaryMetrics.headcount} resurser</div>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-header">
-            <span>Planned Task Demand</span>
+            <span>Planerat aktivitetsbehov</span>
             <i className="fa-solid fa-list-check"></i>
           </div>
-          <div className="kpi-value">{summaryMetrics.totalDemandHours.toLocaleString()} hrs</div>
-          <div className="kpi-subtitle">Allocated across active projects</div>
+          <div className="kpi-value">{summaryMetrics.totalDemandHours.toLocaleString('sv-SE')} h</div>
+          <div className="kpi-subtitle">Tilldelat till pågående projekt</div>
         </div>
 
         <div className={`kpi-card ${utilizationClass(summaryMetrics.avgUtilizationPct)}`}>
           <div className="kpi-header">
-            <span>Average Utilization</span>
+            <span>Genomsnittligt utnyttjande</span>
             <i className="fa-solid fa-chart-line"></i>
           </div>
           <div className="kpi-value">{summaryMetrics.avgUtilizationPct}%</div>
-          <div className="kpi-subtitle">R/G/Y: {'<90%'} optimal · 90–100% high · {'>100%'} overbooked</div>
+          <div className="kpi-subtitle">R/G/Y: {'<90%'} optimal · 90–100% hög · {'>100%'} överbokad</div>
         </div>
 
         <div className={`kpi-card ${summaryMetrics.overbookedPeopleCount > 0 ? 'overbooked' : 'optimal'}`}>
           <div className="kpi-header">
-            <span>Overbooked Specialists</span>
+            <span>Överbokade resurser</span>
             <i className="fa-solid fa-triangle-exclamation"></i>
           </div>
           <div className="kpi-value">{summaryMetrics.overbookedPeopleCount}</div>
-          <div className="kpi-subtitle">People with {'>100%'} allocation in at least 1 month</div>
+          <div className="kpi-subtitle">Personer med {'>100%'} tilldelning i minst en månad</div>
         </div>
       </div>
 
@@ -422,7 +422,7 @@ export default function ResourcesView() {
             onClick={() => setViewMode('people')}
           >
             <i className="fa-solid fa-user"></i>
-            <span>Specialists ({filteredPeople.length})</span>
+            <span>Resurser ({filteredPeople.length})</span>
           </button>
           <button
             type="button"
@@ -430,7 +430,7 @@ export default function ResourcesView() {
             onClick={() => setViewMode('squads')}
           >
             <i className="fa-solid fa-people-group"></i>
-            <span>Squads & Tribes</span>
+            <span>Team & tribes</span>
           </button>
           <button
             type="button"
@@ -438,7 +438,7 @@ export default function ResourcesView() {
             onClick={() => setViewMode('chart')}
           >
             <i className="fa-solid fa-chart-simple"></i>
-            <span>Monthly Chart</span>
+            <span>Månadskarta</span>
           </button>
         </div>
 
@@ -453,7 +453,7 @@ export default function ResourcesView() {
               setSelectedTeam('ALL');
             }}
           >
-            <option value="ALL">All Domains ({hierarchyData.domains.length})</option>
+            <option value="ALL">Alla domäner ({hierarchyData.domains.length})</option>
             {hierarchyData.domains.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name} ({d.code})
@@ -472,7 +472,7 @@ export default function ResourcesView() {
               setSelectedTeam('ALL');
             }}
           >
-            <option value="ALL">All Tribes ({availableTribes.length})</option>
+            <option value="ALL">Alla tribes ({availableTribes.length})</option>
             {availableTribes.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
@@ -482,13 +482,13 @@ export default function ResourcesView() {
         </div>
 
         <div className="filter-group">
-          <span className="filter-label">Squad:</span>
+          <span className="filter-label">Team:</span>
           <select
             className="filter-select"
             value={selectedTeam}
             onChange={(e) => setSelectedTeam(e.target.value)}
           >
-            <option value="ALL">All Squads ({availableTeams.length})</option>
+            <option value="ALL">Alla team ({availableTeams.length})</option>
             {availableTeams.map((tm) => (
               <option key={tm.id} value={tm.id}>
                 {tm.name}
@@ -503,7 +503,7 @@ export default function ResourcesView() {
             <input
               type="text"
               className="search-input"
-              placeholder="Search person or role..."
+              placeholder="Sök person eller roll…"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -517,9 +517,9 @@ export default function ResourcesView() {
           <div className="matrix-header-title">
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <i className="fa-solid fa-calendar-week" style={{ color: 'var(--primary)' }}></i>
-              <h3 style={{ fontSize: '15px', fontWeight: 700 }}>{year} Resource Utilization Heatmap</h3>
+              <h3 style={{ fontSize: '15px', fontWeight: 700 }}>{year} resursutnyttjande per månad</h3>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                (Click any person to view task details • Click any cell to adjust capacity)
+                (Klicka på en person för att se aktivitetsdetaljer • klicka på en cell för att justera kapacitet)
               </span>
             </div>
 
@@ -543,7 +543,7 @@ export default function ResourcesView() {
                     className={`zoom-btn ${quarterFocus === q ? 'active' : ''}`}
                     onClick={() => setQuarterFocus(q)}
                   >
-                    {q === 'ALL' ? 'Full Year' : q}
+                    {q === 'ALL' ? 'Hela året' : q}
                   </button>
                 ))}
               </div>
@@ -554,15 +554,15 @@ export default function ResourcesView() {
           <div className="working-days-strip">
             <span className="working-days-label">
               <i className="fa-solid fa-calendar-day"></i>
-              Working days &amp; 40 h/wk baseline
+              Arbetsdagar &amp; baslinje 40 h/vecka
             </span>
             {monthCapacityContext.map((mc) => (
               <span
                 key={mc.month}
                 className="working-days-chip"
-                title={`${mc.label} ${year}: ${mc.workingDays} working days · ${mc.baseline40.toFixed(1)} h at 40 h/week`}
+                title={`${mc.label} ${year}: ${mc.workingDays} arbetsdagar · ${mc.baseline40.toFixed(1)} h vid 40 h/vecka`}
               >
-                <strong>{mc.label}</strong> {mc.workingDays} wd · {mc.baseline40.toFixed(1)} h
+                <strong>{mc.label}</strong> {mc.workingDays} ad · {mc.baseline40.toFixed(1)} h
               </span>
             ))}
           </div>
@@ -571,7 +571,7 @@ export default function ResourcesView() {
             <table className="matrix-table">
               <thead>
                 <tr>
-                  <th style={{ minWidth: '260px' }}>Specialist & Squad</th>
+                  <th style={{ minWidth: '260px' }}>Resurs &amp; team</th>
                   {visibleMonths.map((m) => {
                     const monthIdx = parseInt(m.split('-')[1], 10) - 1;
                     return (
@@ -580,7 +580,7 @@ export default function ResourcesView() {
                       </th>
                     );
                   })}
-                  <th style={{ textAlign: 'center', minWidth: '95px' }}>Annual Avg</th>
+                  <th style={{ textAlign: 'center', minWidth: '95px' }}>Årsmedel</th>
                 </tr>
               </thead>
               <tbody>
@@ -614,17 +614,17 @@ export default function ResourcesView() {
                             <div className="person-name-box">
                               <span className="person-name-text">{p.name}</span>
                               <span className="person-role-text">
-                                {p.role} • <span style={{ color: 'var(--primary)' }}>{p.team_name || 'No Squad'}</span>
+                                {p.role} • <span style={{ color: 'var(--primary)' }}>{p.team_name || 'Inget team'}</span>
                               </span>
                             </div>
-                            <span className="weekly-hours-chip" title="Default weekly hours — prorated per working day">
+                            <span className="weekly-hours-chip" title="Standard veckotimmar — fördelade per arbetsdag">
                               {weeklyHours} h/wk
                             </span>
                             <div className="row-actions">
                               <button
                                 type="button"
                                 className="row-action-btn"
-                                title={`Edit ${p.name}`}
+                                title={`Redigera ${p.name}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   openPersonModal('edit', p);
@@ -635,7 +635,7 @@ export default function ResourcesView() {
                               <button
                                 type="button"
                                 className="row-action-btn danger"
-                                title={`Delete ${p.name}`}
+                                title={`Ta bort ${p.name}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   requestDeletePerson(p);
@@ -652,9 +652,9 @@ export default function ResourcesView() {
                           const statusClass = utilizationClass(mData.utilizationPct);
 
                           const taskSummary = mData.tasks.map((t) => `• ${t.work_item_name} (${t.monthlyDemandHours}h)`).join('\n');
-                          const tooltip = `${p.name} — ${m}\nDemand: ${mData.demandHours}h / Capacity: ${mData.capacityHours}h (${mData.utilizationPct}%)\n${
-                            taskSummary ? `\nAssigned Tasks:\n${taskSummary}` : '\nNo active task assignments'
-                          }\n\n[Click cell to adjust capacity]`;
+                          const tooltip = `${p.name} — ${m}\nBehov: ${mData.demandHours}h / Kapacitet: ${mData.capacityHours}h (${mData.utilizationPct}%)\n${
+                            taskSummary ? `\nTilldelade aktiviteter:\n${taskSummary}` : '\nInga aktuella aktivitetstilldelningar'
+                          }\n\n[Klicka på cellen för att justera kapacitet]`;
 
                           return (
                             <td key={m} className="util-cell">
@@ -689,19 +689,19 @@ export default function ResourcesView() {
                             <div className="person-expanded-drawer">
                               <div style={{ fontWeight: 700, fontSize: '12px', marginBottom: '8px', color: 'var(--text-primary)' }}>
                                 <i className="fa-solid fa-list-check" style={{ marginRight: '6px', color: 'var(--primary)' }}></i>
-                                Active Deliverables &amp; Project Allocations for {p.name} ({allTasks.length} tasks):
+                                Aktuella aktiviteter &amp; projektallokeringar för {p.name} ({allTasks.length} st):
                               </div>
                               {allTasks.length === 0 ? (
-                                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No tasks currently assigned.</div>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Inga aktiviteter tilldelade just nu.</div>
                               ) : (
                                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '8px' }}>
                                   {allTasks.map((t) => (
                                     <div key={t.work_item_id} className="expanded-task-item">
                                       <div>
                                         <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{t.work_item_name}</div>
-                                        <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Project: {t.project_name}</div>
+                                        <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Projekt: {t.project_name}</div>
                                       </div>
-                                      <span className="badge badge-team">{t.allocated_hours}h total</span>
+                                      <span className="badge badge-team">{t.allocated_hours}h totalt</span>
                                     </div>
                                   ))}
                                 </div>
@@ -711,14 +711,14 @@ export default function ResourcesView() {
                               <div className="drawer-section">
                                 <span className="drawer-section-title">
                                   <i className="fa-solid fa-calculator"></i>
-                                  Day-based monthly capacity for {p.name} @ {weeklyHours} h/wk — ({weeklyHours} ÷ 5) × working days:
+                                  Dagbaserad månadskapacitet för {p.name} @ {weeklyHours} h/vecka — ({weeklyHours} ÷ 5) × arbetsdagar:
                                 </span>
                                 <div className="working-days-strip">
                                   {monthCapacityContext.map((mc) => (
                                     <span
                                       key={mc.month}
                                       className="working-days-chip"
-                                      title={`${mc.label}: ${mc.workingDays} working days`}
+                                      title={`${mc.label}: ${mc.workingDays} arbetsdagar`}
                                     >
                                       <strong>{mc.label}</strong> {mc.workingDays} wd · {capacityFor(weeklyHours, mc.month).toFixed(1)} h
                                     </span>
@@ -743,8 +743,8 @@ export default function ResourcesView() {
         <div className="matrix-container">
           <div className="matrix-header-title">
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Squad &amp; Tribe Utilization Aggregates</h3>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Consolidated demand vs capacity by squad</span>
+              <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Team &amp; tribe — sammanfattat utnyttjande</h3>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Behov mot kapacitet per team, samlat över månader</span>
             </div>
             <div className="util-legend">
               <span className="util-legend-item">
@@ -763,13 +763,13 @@ export default function ResourcesView() {
           <div className="working-days-strip">
             <span className="working-days-label">
               <i className="fa-solid fa-calendar-day"></i>
-              Working days &amp; 40 h/wk baseline
+              Arbetsdagar &amp; baslinje 40 h/vecka
             </span>
             {monthCapacityContext.map((mc) => (
               <span
                 key={mc.month}
                 className="working-days-chip"
-                title={`${mc.label} ${year}: ${mc.workingDays} working days · ${mc.baseline40.toFixed(1)} h at 40 h/week`}
+                title={`${mc.label} ${year}: ${mc.workingDays} arbetsdagar · ${mc.baseline40.toFixed(1)} h vid 40 h/vecka`}
               >
                 <strong>{mc.label}</strong> {mc.workingDays} wd · {mc.baseline40.toFixed(1)} h
               </span>
@@ -780,7 +780,7 @@ export default function ResourcesView() {
             <table className="matrix-table">
               <thead>
                 <tr>
-                  <th style={{ minWidth: '260px' }}>Squad / Team</th>
+                  <th style={{ minWidth: '260px' }}>Team</th>
                   {visibleMonths.map((m) => {
                     const monthIdx = parseInt(m.split('-')[1], 10) - 1;
                     return (
@@ -803,14 +803,14 @@ export default function ResourcesView() {
                           </span>
                           <div className="person-name-box">
                             <span className="person-name-text">{tm.name}</span>
-                            <span className="person-role-text">{teamMemberCount(tm.id)} specialist(s)</span>
+                            <span className="person-role-text">{teamMemberCount(tm.id)} resurser</span>
                           </div>
                           {!isPseudoRow && (
                             <div className="row-actions">
                               <button
                                 type="button"
                                 className="row-action-btn"
-                                title={`Edit ${tm.name}`}
+                                title={`Redigera ${tm.name}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   openTeamModal('edit', tm);
@@ -821,7 +821,7 @@ export default function ResourcesView() {
                               <button
                                 type="button"
                                 className="row-action-btn danger"
-                                title={`Delete ${tm.name}`}
+                                title={`Ta bort ${tm.name}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   requestDeleteTeam(tm);
@@ -860,16 +860,16 @@ export default function ResourcesView() {
       {viewMode === 'chart' && (
         <div className="matrix-container chart-container">
           <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-            {year} Organization Monthly Demand vs Available Capacity
+            {year} organisationens månadssbehov mot tillgänglig kapacitet
           </h3>
           <div className="chart-legend">
             <span className="chart-legend-item">
               <span className="chart-legend-swatch" style={{ background: 'var(--util-overbooked)' }}></span>
-              Overbooked ({'>100%'})
+              Överbokad ({'>100%'})
             </span>
             <span className="chart-legend-item">
               <span className="chart-legend-swatch" style={{ background: 'var(--util-high)' }}></span>
-              High (90–100%)
+              Hög (90–100%)
             </span>
             <span className="chart-legend-item">
               <span className="chart-legend-swatch" style={{ background: 'var(--util-optimal)' }}></span>
@@ -877,7 +877,7 @@ export default function ResourcesView() {
             </span>
             <span className="chart-legend-item">
               <span className="chart-legend-swatch" style={{ background: 'rgba(148, 163, 184, 0.3)' }}></span>
-              Available Capacity (track)
+              Tillgänglig kapacitet (bakgrund)
             </span>
           </div>
 
@@ -896,16 +896,16 @@ export default function ResourcesView() {
                   <div className="chart-month-label">
                     <span>{MONTH_NAMES[idx]} {year}</span>
                     <span className="chart-month-sub">
-                      {getWorkingDaysInMonth(yy, mm)} wd · {pData.capacity}h cap
+                      {getWorkingDaysInMonth(yy, mm)} ad · {pData.capacity}h kapacitet
                     </span>
                   </div>
                   <div className="chart-bars-wrapper">
                     <div
                       className={`chart-bar chart-bar-demand ${statusClass}`}
                       style={{ width: demWidth }}
-                      title={`Demand: ${pData.demand}h / ${pData.capacity}h capacity (${pData.utilizationPct}%)`}
+                      title={`Behov: ${pData.demand}h / ${pData.capacity}h kapacitet (${pData.utilizationPct}%)`}
                     ></div>
-                    <div className="chart-bar chart-bar-capacity" style={{ width: capWidth }} title={`Capacity: ${pData.capacity}h`}></div>
+                    <div className="chart-bar chart-bar-capacity" style={{ width: capWidth }} title={`Kapacitet: ${pData.capacity}h`}></div>
                   </div>
                   <span className={`util-chip ${statusClass}`}>{pData.utilizationPct}%</span>
                 </div>
@@ -922,7 +922,7 @@ export default function ResourcesView() {
             <div className="modal-header">
               <h3 className="modal-title">
                 <i className="fa-solid fa-clock-rotate-left" style={{ marginRight: '8px', color: 'var(--primary)' }}></i>
-                Adjust Monthly Capacity
+                Justera månadskapacitet
               </h3>
               <button className="btn-icon" onClick={() => setEditingCapacity(null)}>
                 <i className="fa-solid fa-xmark"></i>
@@ -932,19 +932,19 @@ export default function ResourcesView() {
             <form onSubmit={handleSaveCapOverride}>
               <div className="modal-body">
                 <div style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                  Updating capacity for <strong>{editingCapacity.personName}</strong> in <strong>{editingCapacity.month}</strong>.
+                  Uppdaterar kapacitet för <strong>{editingCapacity.personName}</strong> i <strong>{editingCapacity.month}</strong>.
                 </div>
 
                 <div className="capacity-formula-box">
                   <i className="fa-solid fa-calculator"></i>
                   <span>
-                    Day-based baseline: <strong>{capModalWorkingDays} working days</strong> × (
-                    <strong>{editingCapacity.weeklyHours} h/wk ÷ 5</strong>) = <strong>{capModalBaseline.toFixed(1)} h</strong>
+                    Dagbaserad baslinje: <strong>{capModalWorkingDays} arbetsdagar</strong> × (
+                    <strong>{editingCapacity.weeklyHours} h/vecka ÷ 5</strong>) = <strong>{capModalBaseline.toFixed(1)} h</strong>
                   </span>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Available Capacity Hours *</label>
+                  <label className="form-label">Tillgängliga kapacitetstimmar *</label>
                   <input
                     type="number"
                     min="0"
@@ -955,16 +955,16 @@ export default function ResourcesView() {
                     required
                   />
                   <span className="form-hint">
-                    Baseline = (weekly hours ÷ 5) × working days in month — e.g. 40 h/wk · 21 working days → 168.0 h. Enter total hours available this month.
+                    Baslinje = (veckotimmar ÷ 5) × antalet arbetsdagar i månaden — t.ex. 40 h/vecka · 21 arbetsdagar → 168,0 h. Ange totalt antal tillgängliga timmar denna månad.
                   </span>
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Adjustment Reason / Notes</label>
+                  <label className="form-label">Justeringsanledning / anteckningar</label>
                   <input
                     type="text"
                     className="form-input"
-                    placeholder="e.g. Approved 2-week PTO, Public Holidays, Ramp-up"
+                    placeholder="T.ex. godkänd semester, helgdagar, uppstart"
                     value={overrideNotes}
                     onChange={(e) => setOverrideNotes(e.target.value)}
                   />
@@ -973,11 +973,11 @@ export default function ResourcesView() {
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setEditingCapacity(null)}>
-                  Cancel
+                  Avbryt
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={savingCap}>
                   <i className="fa-solid fa-check"></i>
-                  <span>{savingCap ? 'Saving...' : 'Update Capacity'}</span>
+                  <span>{savingCap ? 'Sparar…' : 'Uppdatera kapacitet'}</span>
                 </button>
               </div>
             </form>
@@ -995,7 +995,7 @@ export default function ResourcesView() {
                   className={`fa-solid ${personModal.mode === 'create' ? 'fa-user-plus' : 'fa-pen'}`}
                   style={{ marginRight: '8px', color: 'var(--primary)' }}
                 ></i>
-                {personModal.mode === 'create' ? 'Add Specialist' : `Edit Specialist — ${personModal.person.name}`}
+                {personModal.mode === 'create' ? 'Lägg till resurs' : `Redigera resurs — ${personModal.person.name}`}
               </h3>
               <button className="btn-icon" onClick={closePersonModal}>
                 <i className="fa-solid fa-xmark"></i>
@@ -1006,22 +1006,22 @@ export default function ResourcesView() {
               <div className="modal-body">
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Full Name *</label>
+                    <label className="form-label">Namn *</label>
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="e.g. Ada Lovelace"
+                      placeholder="T.ex. Ada Lovelace"
                       value={personForm.name}
                       onChange={(e) => setPersonForm((f) => ({ ...f, name: e.target.value }))}
                       required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Role / Title *</label>
+                    <label className="form-label">Roll / titel *</label>
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="e.g. Senior Backend Engineer"
+                      placeholder="T.ex. Senior backend-utvecklare"
                       value={personForm.role}
                       onChange={(e) => setPersonForm((f) => ({ ...f, role: e.target.value }))}
                       required
@@ -1030,7 +1030,7 @@ export default function ResourcesView() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Work Email *</label>
+                  <label className="form-label">E-post *</label>
                   <input
                     type="email"
                     className="form-input"
@@ -1043,13 +1043,13 @@ export default function ResourcesView() {
 
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Squad (Team)</label>
+                    <label className="form-label">Team</label>
                     <select
                       className="form-select"
                       value={personForm.team_id}
                       onChange={(e) => setPersonForm((f) => ({ ...f, team_id: e.target.value }))}
                     >
-                      <option value="">No Squad (unassigned)</option>
+                      <option value="">Inget team (ej tilldelad)</option>
                       {hierarchyData.tribes.map((tribe) => {
                         const tribeTeams = hierarchyData.teams.filter((t) => t.tribe_id === tribe.id);
                         if (tribeTeams.length === 0) return null;
@@ -1066,7 +1066,7 @@ export default function ResourcesView() {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Default Weekly Hours</label>
+                    <label className="form-label">Standard veckotimmar</label>
                     <input
                       type="number"
                       min="1"
@@ -1080,17 +1080,17 @@ export default function ResourcesView() {
                 </div>
 
                 <span className="form-hint">
-                  Monthly capacity is derived day-based: (weekly hours ÷ 5) × working days in month — e.g. 40 h/wk → 21 working days · 168.0 h.
+                  Månadskapaciteten beräknas dagbaserat: (veckotimmar ÷ 5) × arbetsdagar i månaden — t.ex. 40 h/vecka → 21 arbetsdagar · 168,0 h.
                 </span>
               </div>
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={closePersonModal}>
-                  Cancel
+                  Avbryt
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={savingPerson}>
                   <i className="fa-solid fa-check"></i>
-                  <span>{savingPerson ? 'Saving...' : personModal.mode === 'create' ? 'Add Specialist' : 'Save Changes'}</span>
+                  <span>{savingPerson ? 'Sparar…' : personModal.mode === 'create' ? 'Lägg till resurs' : 'Spara ändringar'}</span>
                 </button>
               </div>
             </form>
@@ -1108,7 +1108,7 @@ export default function ResourcesView() {
                   className={`fa-solid ${teamModal.mode === 'create' ? 'fa-people-group' : 'fa-pen'}`}
                   style={{ marginRight: '8px', color: 'var(--primary)' }}
                 ></i>
-                {teamModal.mode === 'create' ? 'Add Squad' : `Edit Squad — ${teamModal.team.name}`}
+                {teamModal.mode === 'create' ? 'Lägg till team' : `Redigera team — ${teamModal.team.name}`}
               </h3>
               <button className="btn-icon" onClick={closeTeamModal}>
                 <i className="fa-solid fa-xmark"></i>
@@ -1119,22 +1119,22 @@ export default function ResourcesView() {
               <div className="modal-body">
                 <div className="form-row">
                   <div className="form-group">
-                    <label className="form-label">Squad Name *</label>
+                    <label className="form-label">Teamnamn *</label>
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="e.g. Payments Platform"
+                      placeholder="T.ex. Payments Platform"
                       value={teamForm.name}
                       onChange={(e) => setTeamForm((f) => ({ ...f, name: e.target.value }))}
                       required
                     />
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Code *</label>
+                    <label className="form-label">Kod *</label>
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="e.g. PAY"
+                      placeholder="T.ex. PAY"
                       maxLength={6}
                       value={teamForm.code}
                       onChange={(e) => setTeamForm((f) => ({ ...f, code: e.target.value }))}
@@ -1152,7 +1152,7 @@ export default function ResourcesView() {
                       onChange={(e) => setTeamForm((f) => ({ ...f, tribe_id: e.target.value }))}
                       required
                     >
-                      <option value="">Select a tribe...</option>
+                      <option value="">Välj tribe…</option>
                       {hierarchyData.tribes.map((tr) => (
                         <option key={tr.id} value={tr.id}>
                           {tr.name} ({tr.code})
@@ -1161,11 +1161,11 @@ export default function ResourcesView() {
                     </select>
                   </div>
                   <div className="form-group">
-                    <label className="form-label">Focus Area</label>
+                    <label className="form-label">Fokusområde</label>
                     <input
                       type="text"
                       className="form-input"
-                      placeholder="e.g. ISO 20022 migration"
+                      placeholder="T.ex. ISO 20022-migration"
                       value={teamForm.focus_area}
                       onChange={(e) => setTeamForm((f) => ({ ...f, focus_area: e.target.value }))}
                     />
@@ -1175,11 +1175,11 @@ export default function ResourcesView() {
 
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={closeTeamModal}>
-                  Cancel
+                  Avbryt
                 </button>
                 <button type="submit" className="btn btn-primary" disabled={savingTeam}>
                   <i className="fa-solid fa-check"></i>
-                  <span>{savingTeam ? 'Saving...' : teamModal.mode === 'create' ? 'Add Squad' : 'Save Changes'}</span>
+                  <span>{savingTeam ? 'Sparar…' : teamModal.mode === 'create' ? 'Lägg till team' : 'Spara ändringar'}</span>
                 </button>
               </div>
             </form>
@@ -1194,7 +1194,7 @@ export default function ResourcesView() {
             <div className="modal-header">
               <h3 className="modal-title">
                 <i className="fa-solid fa-triangle-exclamation" style={{ marginRight: '8px', color: 'var(--util-overbooked)' }}></i>
-                Delete {deleteTarget.kind === 'person' ? 'Specialist' : 'Squad'}
+                Ta bort {deleteTarget.kind === 'person' ? 'resurs' : 'team'}
               </h3>
               <button className="btn-icon" onClick={() => setDeleteTarget(null)}>
                 <i className="fa-solid fa-xmark"></i>
@@ -1202,16 +1202,16 @@ export default function ResourcesView() {
             </div>
             <div className="modal-body">
               <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-                Delete <strong>{deleteTarget.name}</strong>? This action cannot be undone.
+                Ta bort <strong>{deleteTarget.name}</strong>? Detta går inte ångra.
               </span>
             </div>
             <div className="modal-footer">
               <button type="button" className="btn btn-secondary" onClick={() => setDeleteTarget(null)}>
-                Cancel
+                Avbryt
               </button>
               <button type="button" className="btn btn-danger" disabled={deleting} onClick={handleConfirmDelete}>
                 <i className="fa-solid fa-trash"></i>
-                <span>{deleting ? 'Deleting...' : 'Delete'}</span>
+                <span>{deleting ? 'Tar bort…' : 'Ta bort'}</span>
               </button>
             </div>
           </div>

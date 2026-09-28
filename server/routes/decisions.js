@@ -8,14 +8,25 @@ const router = Router();
 router.get('/', (req, res) => {
   try {
     const db = getDatabase();
-    const decisions = db.prepare(`
-      SELECT dl.*, p.name as project_name, p.code as project_code,
-             pe.name as person_name, pe.avatar_initials as person_avatar
-      FROM decision_log dl
-      LEFT JOIN projects p ON dl.project_id = p.id
-      LEFT JOIN people pe ON dl.person_id = pe.id
-      ORDER BY dl.date DESC
-    `).all();
+    const projectId = req.query.project_id || null;
+    const decisions = projectId
+      ? db.prepare(`
+          SELECT dl.*, p.name as project_name, p.code as project_code,
+                 pe.name as person_name, pe.avatar_initials as person_avatar
+          FROM decision_log dl
+          LEFT JOIN projects p ON dl.project_id = p.id
+          LEFT JOIN people pe ON dl.person_id = pe.id
+          WHERE dl.project_id = ?
+          ORDER BY dl.date DESC
+        `).all(projectId)
+      : db.prepare(`
+          SELECT dl.*, p.name as project_name, p.code as project_code,
+                 pe.name as person_name, pe.avatar_initials as person_avatar
+          FROM decision_log dl
+          LEFT JOIN projects p ON dl.project_id = p.id
+          LEFT JOIN people pe ON dl.person_id = pe.id
+          ORDER BY dl.date DESC
+        `).all();
     res.json(decisions);
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -42,6 +42,14 @@
   --status-not-started: #6d7486;
   --status-not-started-bg: rgba(109, 116, 134, 0.14);
 
+  /* R/G/Y status — kanonisk (GREEN / YELLOW / RED) */
+  --status-green: #00875a;
+  --status-green-bg: rgba(0, 135, 90, 0.12);
+  --status-yellow: #d97706;
+  --status-yellow-bg: rgba(242, 153, 74, 0.16);
+  --status-red: #e0344a;
+  --status-red-bg: rgba(224, 52, 74, 0.12);
+
   /* Utilization Colors (R/G/Y) */
   --util-overbooked: #e11d48;
   --util-overbooked-bg: rgba(225, 29, 72, 0.12);

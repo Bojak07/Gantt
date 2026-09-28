@@ -88,7 +88,7 @@ test('E2E Full Flow: Hierarchy, Projects, Capacity Matrix, Dependencies, History
       start_date: `${year}-04-01`,
       end_date: `${year}-04-30`,
       progress: 50,
-      status: 'ON_TRACK',
+      status: 'GREEN',
       priority: 'HIGH',
       assignments: [
         {

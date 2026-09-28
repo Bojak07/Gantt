@@ -2,8 +2,15 @@ import { Router } from 'express';
 import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
 import { calculateRollups } from '../services/calculations.js';
+import { enrichProject } from '../services/projectEnrich.js';
 
 const router = Router();
+
+const VALID_STATUSES = ['GREEN', 'YELLOW', 'RED'];
+
+function touchProject(db, projectId) {
+  if (projectId) db.prepare("UPDATE projects SET updated_at = datetime('now') WHERE id = ?").run(projectId);
+}
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -93,7 +100,7 @@ router.get('/', (req, res) => {
       const phases = phasesByProject[proj.id] || [];
       const totalWorkItems = phases.reduce((sum, p) => sum + p.workItems.length, 0);
       return {
-        ...proj,
+        ...enrichProject(db, proj),
         phases,
         totalWorkItems
       };
@@ -113,17 +120,20 @@ router.get('/', (req, res) => {
 // Project CRUD
 router.post('/projects', (req, res) => {
   try {
-    const { name, code, description, status, health, start_date, end_date, owner_id, budget } = req.body;
-    if (!name || !code) return res.status(400).json({ error: 'Name and code are required.' });
+    const { name, code, description, status, start_date, end_date, owner_id, budget } = req.body;
+    if (!name || !code) return res.status(400).json({ error: 'Name och kod är obligatoriska.' });
+    if (status && !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
+    }
 
     const db = getDatabase();
     const id = `proj-${Date.now()}`;
     db.prepare(`
-      INSERT INTO projects (id, name, code, description, status, health, start_date, end_date, owner_id, budget)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO projects (id, name, code, description, status, start_date, end_date, owner_id, budget)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, name, code.toUpperCase(), description || '',
-      status || 'ON_TRACK', health || 'HEALTHY',
+      status || 'GREEN',
       start_date || `${CURRENT_YEAR}-01-01`, end_date || `${CURRENT_YEAR}-12-31`,
       owner_id || null, budget || 0
     );
@@ -133,7 +143,7 @@ router.post('/projects', (req, res) => {
     db.prepare(`
       INSERT INTO phases (id, project_id, name, sort_order, start_date, end_date, status, progress)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(phaseId, id, 'Phase 1: Inception & Architecture', 1, start_date || `${CURRENT_YEAR}-01-01`, end_date || `${CURRENT_YEAR}-06-30`, 'ON_TRACK', 0);
+    `).run(phaseId, id, 'Phase 1: Inception & Architecture', 1, start_date || `${CURRENT_YEAR}-01-01`, end_date || `${CURRENT_YEAR}-06-30`, 'GREEN', 0);
 
     logChange(db, 'PROJECT', id, 'CREATE', `Created project: ${name} (${code})`);
     const created = db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
@@ -146,7 +156,10 @@ router.post('/projects', (req, res) => {
 router.put('/projects/:id', (req, res) => {
   try {
     const { id } = req.params;
-    const { name, code, description, status, health, start_date, end_date, owner_id, budget } = req.body;
+    const { name, code, description, status, start_date, end_date, owner_id, budget } = req.body;
+    if (status && !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
+    }
     const db = getDatabase();
     db.prepare(`
       UPDATE projects
@@ -154,15 +167,15 @@ router.put('/projects/:id', (req, res) => {
           code = COALESCE(?, code),
           description = COALESCE(?, description),
           status = COALESCE(?, status),
-          health = COALESCE(?, health),
           start_date = COALESCE(?, start_date),
           end_date = COALESCE(?, end_date),
           owner_id = COALESCE(?, owner_id),
-          budget = COALESCE(?, budget)
+          budget = COALESCE(?, budget),
+          updated_at = datetime('now')
       WHERE id = ?
     `).run(
-      name, code ? code.toUpperCase() : null, description, status, health,
-      start_date, end_date, owner_id, budget, id
+      name ?? null, code ? code.toUpperCase() : null, description ?? null, status ?? null,
+      start_date ?? null, end_date ?? null, owner_id ?? null, budget ?? null, id
     );
     logChange(db, 'PROJECT', id, 'UPDATE', `Updated project ${id}`);
     const updated = db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
@@ -198,8 +211,9 @@ router.post('/phases', (req, res) => {
     `).run(
       id, project_id, name, sort_order || 1,
       start_date || `${CURRENT_YEAR}-01-01`, end_date || `${CURRENT_YEAR}-06-30`,
-      status || 'NOT_STARTED', progress || 0
+      status || 'GREEN', progress || 0
     );
+    touchProject(db, project_id);
     logChange(db, 'PHASE', id, 'CREATE', `Created phase: ${name}`);
     const created = db.prepare('SELECT * FROM phases WHERE id = ?').get(id);
     res.status(201).json(created);
@@ -222,7 +236,9 @@ router.put('/phases/:id', (req, res) => {
           status = COALESCE(?, status),
           progress = COALESCE(?, progress)
       WHERE id = ?
-    `).run(name, sort_order, start_date, end_date, status, progress, id);
+    `).run(name ?? null, sort_order ?? null, start_date ?? null, end_date ?? null, status ?? null, progress ?? null, id);
+    const phaseRow = db.prepare('SELECT project_id FROM phases WHERE id = ?').get(id);
+    touchProject(db, phaseRow?.project_id);
     logChange(db, 'PHASE', id, 'UPDATE', `Updated phase ${id}`);
     const updated = db.prepare('SELECT * FROM phases WHERE id = ?').get(id);
     res.json(updated);
@@ -235,7 +251,9 @@ router.delete('/phases/:id', (req, res) => {
   try {
     const { id } = req.params;
     const db = getDatabase();
+    const phaseRow = db.prepare('SELECT project_id FROM phases WHERE id = ?').get(id);
     db.prepare('DELETE FROM phases WHERE id = ?').run(id);
+    touchProject(db, phaseRow?.project_id);
     logChange(db, 'PHASE', id, 'DELETE', `Deleted phase ${id}`);
     res.json({ success: true, deletedId: id });
   } catch (err) {
@@ -246,21 +264,25 @@ router.delete('/phases/:id', (req, res) => {
 // Work Items CRUD
 router.post('/work-items', (req, res) => {
   try {
-    const { phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, assignments, dependencies } = req.body;
+    const { phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, budget, assignments, dependencies } = req.body;
     if (!phase_id || !name || !start_date || !end_date) {
       return res.status(400).json({ error: 'phase_id, name, start_date, and end_date are required.' });
+    }
+    if (status && !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
     }
 
     const db = getDatabase();
     const id = `item-${Date.now()}`;
     db.prepare(`
-      INSERT INTO work_items (id, phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO work_items (id, phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, budget)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, phase_id, name, description || '',
       start_date, end_date, progress || 0,
-      status || 'NOT_STARTED', is_milestone ? 1 : 0, priority || 'MEDIUM'
+      status || 'GREEN', is_milestone ? 1 : 0, priority || 'MEDIUM', Math.max(0, Number(budget) || 0)
     );
+    touchProjectForPhase(db, phase_id);
 
     // Save assignments if provided
     if (Array.isArray(assignments)) {
@@ -295,9 +317,12 @@ router.post('/work-items', (req, res) => {
 router.put('/work-items/:id', (req, res) => {
   try {
     const { id } = req.params;
-    const { phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, assignments, dependencies } = req.body;
+    const { phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, budget, assignments, dependencies } = req.body;
+    if (status && !VALID_STATUSES.includes(status)) {
+      return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
+    }
     const db = getDatabase();
-    
+
     db.prepare(`
       UPDATE work_items
       SET phase_id = COALESCE(?, phase_id),
@@ -308,13 +333,16 @@ router.put('/work-items/:id', (req, res) => {
           progress = COALESCE(?, progress),
           status = COALESCE(?, status),
           is_milestone = COALESCE(?, is_milestone),
-          priority = COALESCE(?, priority)
+          priority = COALESCE(?, priority),
+          budget = COALESCE(?, budget)
       WHERE id = ?
     `).run(
-      phase_id, name, description, start_date, end_date,
-      progress, status, is_milestone !== undefined ? (is_milestone ? 1 : 0) : null,
-      priority, id
+      phase_id ?? null, name ?? null, description ?? null, start_date ?? null, end_date ?? null,
+      progress ?? null, status ?? null, is_milestone !== undefined ? (is_milestone ? 1 : 0) : null,
+      priority ?? null, budget !== undefined ? Math.max(0, Number(budget)) : null, id
     );
+    const itemRow = db.prepare('SELECT phase_id FROM work_items WHERE id = ?').get(id);
+    touchProjectForPhase(db, itemRow?.phase_id);
 
     // Sync assignments if provided
     if (Array.isArray(assignments)) {
@@ -348,13 +376,107 @@ router.put('/work-items/:id', (req, res) => {
   }
 });
 
+function touchProjectForPhase(db, phaseId) {
+  if (!phaseId) return;
+  const ph = db.prepare('SELECT project_id FROM phases WHERE id = ?').get(phaseId);
+  touchProject(db, ph?.project_id);
+}
+
 router.delete('/work-items/:id', (req, res) => {
   try {
     const { id } = req.params;
     const db = getDatabase();
+    const itemRow = db.prepare('SELECT phase_id FROM work_items WHERE id = ?').get(id);
     db.prepare('DELETE FROM work_items WHERE id = ?').run(id);
+    touchProjectForPhase(db, itemRow?.phase_id);
     logChange(db, 'WORK_ITEM', id, 'DELETE', `Deleted work item ${id}`);
     res.json({ success: true, deletedId: id });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// .ics-export av milstolpar (giltig ICS, VEVENT per milstolpe)
+function escapeIcsText(value) {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+function foldIcsLine(line) {
+  const bytes = Buffer.from(line, 'utf8');
+  if (bytes.length <= 75) return [line];
+  const parts = [];
+  let current = '';
+  let currentLen = 0;
+  let limit = 75;
+  for (const ch of line) {
+    const len = Buffer.byteLength(ch, 'utf8');
+    if (currentLen + len > limit) {
+      parts.push(current);
+      current = ch;
+      currentLen = len;
+      limit = 75;
+    } else {
+      current += ch;
+      currentLen += len;
+    }
+  }
+  if (current) parts.push(current);
+  return parts;
+}
+
+router.get('/:id/milestones.ics', (req, res) => {
+  try {
+    const db = getDatabase();
+    const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id);
+    if (!project) return res.status(404).json({ error: 'Projektet hittades inte.' });
+
+    const items = db.prepare(`
+      SELECT w.* FROM work_items w
+      JOIN phases ph ON w.phase_id = ph.id
+      WHERE ph.project_id = ? AND w.is_milestone = 1
+      ORDER BY w.start_date ASC
+    `).all(req.params.id);
+
+    const dtStamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    const toIcsDate = (iso) => String(iso).slice(0, 10).replace(/-/g, '');
+
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//ZupaViz//ProjectPlanningHub//SV',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      `X-WR-CALNAME:${escapeIcsText(`${project.name} — Milstolpar`)}`
+    ];
+
+    items.forEach((item) => {
+      const start = toIcsDate(item.start_date);
+      const endDay = new Date(`${String(item.start_date).slice(0, 10)}T00:00:00Z`);
+      endDay.setUTCDate(endDay.getUTCDate() + 1);
+      const end = endDay.toISOString().slice(0, 10).replace(/-/g, '');
+      lines.push(
+        'BEGIN:VEVENT',
+        `UID:${item.id}@zupaviz`,
+        `DTSTAMP:${dtStamp}`,
+        `DTSTART;VALUE=DATE:${start}`,
+        `DTEND;VALUE=DATE:${end}`,
+        `SUMMARY:${escapeIcsText(item.name)}`,
+        `DESCRIPTION:${escapeIcsText(project.name)}`,
+        'END:VEVENT'
+      );
+    });
+    lines.push('END:VCALENDAR');
+
+    const ics = foldIcsLine ? lines.flatMap(foldIcsLine).join('\r\n') + '\r\n' : '';
+    res.set({
+      'Content-Type': 'text/calendar; charset=utf-8',
+      'Content-Disposition': `attachment; filename="milestones-${project.code || project.id}.ics"`
+    });
+    res.send(ics);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
