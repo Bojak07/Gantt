@@ -9,6 +9,11 @@
   gap: 20px;
 }
 
+/* Sidscroll: barn får inte krympas, annars klipper korten/tabellen innehållet */
+.portfolio-view > * {
+  flex-shrink: 0;
+}
+
 .portfolio-header {
   display: flex;
   align-items: flex-start;

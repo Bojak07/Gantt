@@ -11,6 +11,12 @@
   background-color: var(--bg-primary);
 }
 
+/* Sidscroll: barn får inte krympas, annars klipper .matrix-container (overflow: hidden)
+   innehållet istället för att sidan scrollas */
+.resources-view-container > * {
+  flex-shrink: 0;
+}
+
 /* Page Header with direct Add actions */
 .resource-page-header {
   display: flex;

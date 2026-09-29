@@ -26,7 +26,7 @@ function barClass(status) {
 }
 
 export default function PresentationView() {
-  const { projectsData, hierarchyData, capacityData, selectedProjectId } = useApp();
+  const { projectsData, hierarchyData, capacityData, selectedProjectId, setSelectedProjectId } = useApp();
   const [sectionIdx, setSectionIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [showTasks, setShowTasks] = useState(true);
@@ -153,6 +153,17 @@ export default function PresentationView() {
           ))}
         </div>
         <div className="presentation-control-actions">
+          {selectedProjectId ? (
+            <button type="button" className="btn btn-secondary" onClick={() => setSelectedProjectId(null)} title="Visa alla projekt i portföljen">
+              <i className="fa-solid fa-border-all"></i>
+              <span>Visa hela portföljen</span>
+            </button>
+          ) : (
+            <span className="presentation-scope-label" title="Presentationen visar alla projekt i portföljen">
+              <i className="fa-solid fa-border-all"></i>
+              Hela portföljen
+            </span>
+          )}
           <button type="button" className="btn btn-secondary" onClick={goPrev} disabled={sectionIdx === 0} title="Föregående sektion (←)">
             <i className="fa-solid fa-arrow-left"></i>
           </button>
@@ -176,8 +187,12 @@ export default function PresentationView() {
         <div className="presentation-section">
           <div className="presentation-banner">
             <div>
-              <span className="badge badge-domain" style={{ marginBottom: '8px' }}>{scopeTitle}</span>
-              <h2 className="presentation-banner-title">{scopeTitle} — {CURRENT_YEAR}</h2>
+              {selectedProjectId && (
+                <>
+                  <span className="badge badge-domain" style={{ marginBottom: '8px' }}>{scopeTitle}</span>
+                  <h2 className="presentation-banner-title">{scopeTitle} — {CURRENT_YEAR}</h2>
+                </>
+              )}
               <p className="presentation-banner-sub">
                 {selectedProjectId
                   ? (scopedProjects[0]?.description || 'Ingen beskrivning')

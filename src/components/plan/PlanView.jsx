@@ -35,6 +35,8 @@ export default function PlanView() {
   const [depModalOpen, setDepModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState('GANTT'); // 'GANTT' | 'TABLE'
   const [teamFilter, setTeamFilter] = useState('ALL'); // 'ALL' eller ett enskilt team-id
+  const [tribeFilter, setTribeFilter] = useState('ALL'); // 'ALL' eller ett enskilt tribe-id
+  const [domainFilter, setDomainFilter] = useState('ALL'); // 'ALL' eller ett enskilt domain-id
 
   const [expandedProjects, setExpandedProjects] = useState({
     'proj-1': true,
@@ -173,6 +175,17 @@ export default function PlanView() {
     ? Math.max(viewport.totalDays * (PX_PER_DAY[zoomLevel] || 4), containerWidth + 60)
     : containerWidth;
 
+  // Org-hierarki-lookup för org-filtret: team-id → tribe-id / domain-id
+  const teamOrgMap = useMemo(() => {
+    const tribeDomain = {};
+    (hierarchyData.tribes || []).forEach((tr) => { tribeDomain[tr.id] = tr.domain_id; });
+    const map = {};
+    (hierarchyData.teams || []).forEach((t) => {
+      map[t.id] = { tribeId: t.tribe_id, domainId: tribeDomain[t.tribe_id] };
+    });
+    return map;
+  }, [hierarchyData.tribes, hierarchyData.teams]);
+
   // Flatten visible rows (respecting Level and Project filters)
   const visibleRows = useMemo(() => {
     const rows = [];
@@ -210,9 +223,13 @@ export default function PlanView() {
             phase.workItems.forEach((item) => {
               const itemSearchMatch = !searchQuery || item.name.toLowerCase().includes(searchQuery.toLowerCase()) || item.description?.toLowerCase().includes(searchQuery.toLowerCase());
               const itemStatusMatch = statusFilter === 'ALL' || normalizeStatus(item.status) === statusFilter;
-              const itemTeamMatch = teamFilter === 'ALL' || (item.assignments || []).some((a) => a.team_id === teamFilter);
+              const itemAssignments = item.assignments || [];
+              const itemOrgMatch =
+                (teamFilter === 'ALL' || itemAssignments.some((a) => a.team_id === teamFilter)) &&
+                (tribeFilter === 'ALL' || itemAssignments.some((a) => teamOrgMap[a.team_id]?.tribeId === tribeFilter)) &&
+                (domainFilter === 'ALL' || itemAssignments.some((a) => teamOrgMap[a.team_id]?.domainId === domainFilter));
 
-              if (itemSearchMatch && itemStatusMatch && itemTeamMatch) {
+              if (itemSearchMatch && itemStatusMatch && itemOrgMatch) {
                 rows.push({
                   type: 'item',
                   id: item.id,
@@ -229,12 +246,12 @@ export default function PlanView() {
     });
 
     return rows;
-  }, [projectsData.projects, expandedProjects, expandedPhases, searchQuery, statusFilter, teamFilter, levelFilter, projectFilter]);
+  }, [projectsData.projects, expandedProjects, expandedPhases, searchQuery, statusFilter, teamFilter, tribeFilter, domainFilter, teamOrgMap, levelFilter, projectFilter]);
 
   // Aktuellt projekt för tabellvy + .ics-export (delat projektval, fallback till projektfiltret)
   const activeProjectId = selectedProjectId || (projectFilter !== 'ALL' ? projectFilter : null);
 
-  // Aktivitetsrader för tabellvyn, filtrerade (team + status, AND)
+  // Aktivitetsrader för tabellvyn, filtrerade (domän + tribe + team + status, AND)
   const tableRows = useMemo(() => {
     const scopedProjects = activeProjectId
       ? projectsData.projects.filter((p) => p.id === activeProjectId)
@@ -244,14 +261,17 @@ export default function PlanView() {
       (project.phases || []).forEach((phase) => {
         (phase.workItems || []).forEach((item) => {
           if (statusFilter !== 'ALL' && normalizeStatus(item.status) !== statusFilter) return;
-          if (teamFilter !== 'ALL' && !(item.assignments || []).some((a) => a.team_id === teamFilter)) return;
+          const itemAssignments = item.assignments || [];
+          if (teamFilter !== 'ALL' && !itemAssignments.some((a) => a.team_id === teamFilter)) return;
+          if (tribeFilter !== 'ALL' && !itemAssignments.some((a) => teamOrgMap[a.team_id]?.tribeId === tribeFilter)) return;
+          if (domainFilter !== 'ALL' && !itemAssignments.some((a) => teamOrgMap[a.team_id]?.domainId === domainFilter)) return;
           rows.push({ phase, item });
         });
       });
     });
     rows.sort((a, b) => String(a.item.start_date || '').localeCompare(String(b.item.start_date || '')));
     return rows;
-  }, [projectsData.projects, activeProjectId, statusFilter, teamFilter]);
+  }, [projectsData.projects, activeProjectId, statusFilter, teamFilter, tribeFilter, domainFilter, teamOrgMap]);
 
   // Dependency coordinate map for SVG arrows inside current viewport
   const dependencyLines = useMemo(() => {
@@ -401,6 +421,30 @@ export default function PlanView() {
             <option value="GREEN">Grön</option>
             <option value="YELLOW">Gul</option>
             <option value="RED">Röd</option>
+          </select>
+
+          <select
+            className="form-select"
+            style={{ width: '150px', padding: '5px 8px', fontSize: '12px' }}
+            value={domainFilter}
+            onChange={(e) => setDomainFilter(e.target.value)}
+          >
+            <option value="ALL">Alla domäner</option>
+            {(hierarchyData.domains || []).map((d) => (
+              <option key={d.id} value={d.id}>{d.name}</option>
+            ))}
+          </select>
+
+          <select
+            className="form-select"
+            style={{ width: '150px', padding: '5px 8px', fontSize: '12px' }}
+            value={tribeFilter}
+            onChange={(e) => setTribeFilter(e.target.value)}
+          >
+            <option value="ALL">Alla tribes</option>
+            {(hierarchyData.tribes || []).map((tr) => (
+              <option key={tr.id} value={tr.id}>{tr.name}</option>
+            ))}
           </select>
 
           <select

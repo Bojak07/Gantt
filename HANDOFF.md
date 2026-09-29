@@ -1,8 +1,84 @@
 # Agent Handoff — Implementationsplan (Project Planning Hub)
 
-Date: 2026-09-28 (uppdaterad) · Baseline: `npm test` 20/20 pass, `npm run build` clean,
-`node scripts/smoke.mjs` all checks pass, Node v24.19.0.
-Plan: se `IMPL_PLAN.md`. Denna fil är statusspårare + API-kontrakt.
+Date: 2026-09-29 · **Svara på svenska.** Maskin: Windows, Git Bash (sh), Node v24.19.0.
+Baseline (verifierad 2026-09-29): `npm test` 0 fail · `npm run build` clean ·
+`node scripts/browser-check.mjs` alla steps OK (TEST 1–5, inkl. org-filter + riktiga
+musklick) · docker-stack körs (backend healthy :3001, frontend :8081).
+Projekt: `C:\Users\jakob.ternstrom\Desktop\Gantt` (git-repo, ocommitade ändringar —
+commita INTE om det inte efterfrågas). Plan: se `IMPL_PLAN.md`.
+
+## Bugfix-pass (2026-09-28) — klart
+
+Fyra rapporterade UI-buggar fixade, utrusna (docker rebuild) och verifierade live i
+headless Chrome (`node scripts/browser-check.mjs` — alla steps OK 2026-09-28):
+
+1. **Resursvyn: listan gick ej att scrolla.** Rötorsak: `.matrix-container` har
+   `overflow: hidden` → som flex-item med `min-height: 0` krympte den till kvarvarande
+   höjd och klippte tabellen istället för att sidan scrollades. Fix: `> * { flex-shrink: 0; }`
+   i `.resources-view-container` — **samma mönster förebyggdes i alla 4 vyer**
+   (`.presentation-view-container`, `.portfolio-view`, `.management-view`). Mätt: resursvyn
+   overflow 1596 px, `scrollTop` fungerar; presentations Plan-sektion overflow 1141 px.
+2. **Presentations-banner var svart** → uppdaterat 2026-09-28 efter användarfeedback:
+   användaren ville ha "Strategisk portfölj"-texten och bakgrundsfärgen bort. Fix i
+   `src/styles/presentation.css`: bannern är nu ett neutralt kort (`background:
+   var(--bg-secondary); border: 1px solid var(--border-color); box-shadow:
+   var(--shadow-sm)`) — ingen gradient alls. I `PresentationView.jsx` renderas badge +
+   `<h2 class="presentation-banner-title">` bara när ett projekt är valt; i portföljscope
+   visar bannern bara raden "N projekt · M resurser · K team" + KPI:erna. Textfärger via
+   tokens (`--text-primary/-secondary/-muted`); KPI:erna Gröna/Gula/Röda behåller inline
+   `--status-*`-färger. `@media print`-override oförändrat. Verifierat: `bannerBg:
+   "none"` (ingen gradient), `bannerTitle: null` utan val, 4 projekt-rader.
+3. **Bara ett projekt i presentationsurvalet** (samma i sektionen Plan). Avsett beteende
+   (`IMPL_PLAN.md` §3: de fyra sista vyerna är per valt projekt) men ingen UX-indikering.
+   Fix i `PresentationView.jsx`: knapp **"Visa hela portföljen"** i kontrollraden när ett
+   projekt är valt (sätter `selectedProjectId=null`), annars label **"Hela portföljen"**.
+   Mätt: valt projekt → 1 rad + knapp; klick → 4 rader + label.
+4. **Planvyn: "Klart" och "Ansvarig" för nära varandra** i tree-body. Rötorsak:
+   "ANSVARIG" (versaler, 11px bold) är ~64 px bred men kolumnen var 40 px → flöt över mot
+   "KLART" (45 px). Fix i `src/styles/gantt.css`: `.tree-header-col-assignee` +
+   `.tree-meta-assignee` 40 → 72 px.
+
+## Org-filter i Planvyn (2026-09-28) — klart
+
+Användaren bekräftade att tribe- och domain-nivåer ska läggas till i Planvyns filter
+(IMPL_PLAN uppgift 2 "Filter: team/tribe/domain" är nu uppfyllt). Tre oberoende selects
+"Alla domäner" / "Alla tribes" / "Alla teams" i toolbar:n (AND-semantik, i ordningen
+Domain → Tribe → Team), matchning via `teamOrgMap` (team-id → tribe-id → domain-id från
+`hierarchyData`). Filtrerar både Gantt-träet (`visibleRows`) och tabellvyn (`tableRows`).
+Verifierat: npm test 0 fail, build clean, docker rebuild, browser-check inkl. nytt TEST 4
+(alla steps OK: baseline 21 rader, varje domän/tribe reducerar, ALL återställer).
+
+**Notera:** `scripts/browser-check.mjs` TEST 3 är reparerat — multi-rads evals i kort form
+`(() => ({...}))()` gav "Unexpected end of input" i CDP-expression-parsern; alla evals är nu
+i blockform `(() => { ... return {...}; })()` med `evalStep(label, expr)` så fel pekar på
+exakt steg.
+
+## Presentationstext (2026-09-29) — KLART · 5 MIN · KUNDVÄND VISSNING
+
+Tre versioner samma dag: (1) 15-min-text med alla påståenden verifierade mot koden
+(portfölj sök + status- + fas-filter, plan-tabellens kolumner, ICS-knapp, management-
+kort, presentationssektioner, share = strikt read-only); (2) "Gör om presentationen
+till att vara fem minuter" → `PRESENTATION_15MIN.md` ersattes av `PRESENTATION_5MIN.md`
+(15-min-filen borttagen; ej commitad → finns ej i git, regenerera om den behövs);
+(3) "presentationen är för kunden/beställaren — mer som en vissning för vad vi tror
+kunden vill ha utifrån projektbeskrivningen" → `PRESENTATION_5MIN.md` omskriven i
+kundvänd vissnings-ton: "ni" i stället för "man", varje vy kopplad till vad
+beskrivningen säger, avslut = "det här är en vissning — nästa steg är er feedback".
+Ca 730 ord ≈ 5 min @140 ord/min, 8 avsnitt med tidsmarkörer; [hakparenteser] =
+scenriktning som inte läses upp. Samma verifierade påståenden — ingen ny kodsanning
+behövdes. Stav-/svarsfelen som noterades 2026-09-29 (rubrik "7.Extern",
+"endata-läsbar" ×3, motstridigt Jira-uttalande) är fixade i 5-min-versionen.
+
+## Öppna frågor (ej blockerande)
+
+- "Hela portföljen"-labeln i presentationskontrollraden: användaren frågade om den är
+  nödvändig. Svarat att den är en statusindikator (motstycke till "Visa hela
+  portföljen"-knappen) och rekommenderat att behålla; borttagning erbjudet. Användaren
+  har inte beslutat — rör ej utan bekräftelse.
+- Användaren rapporterade en gång att "han inte kan trycka på något" i presentationsvyn
+  — verifierat MED RIKTIGA MUSKLICK (TEST 5) att allt i kontrollraden är klickbart;
+  svarat med förklaring (vad som är/är ej interaktivt) + hard-refresh-tip. Om rapporten
+  kommer igen: kör TEST 5 först.
 
 ## Mission
 
@@ -57,12 +133,54 @@ Två saker att veta:
   Auto-seeds när tom; `POST /api/demo/reset` återseedar; "Återställ demo" i header.
   Testkörs re-seedat — ändrad .db är normal.
 - **Dev utan docker**: `npm run dev` = server :3001 + vite :5173 (proxy /api).
+- **Browser-check**: `node scripts/browser-check.mjs [url]` (default http://localhost:8081)
+  startar headless Chrome via CDP och verifierar resursvyn-scroll, presentationens banner
+  (neutral bakgrund utan val, ingen "Strategisk portfölj"-titel; projektnamn + scope-knapp
+  med valt projekt), presentations-scope (valda projekt ↔ hela portföljen),
+  Plan-sektionens scroll, Planvyns org-filter (TEST 4: varje domän/tribe reducerar
+  synliga aktivitetsrader, ALL återställer) och riktiga musklick i presentationsvyn
+  (TEST 5: `Input.dispatchMouseEvent` + `elementFromPoint`-hit-test — sektionstabbar
+  och kontroller ska vara översta och byta sektion; programmatiskt `.click()` räcker
+  EJ då det klickar genom overlays).
+- **"Alla nivåer" i Planvyn** (`PlanView.jsx`) filtrerar plantreets nivåer (Alla nivåer /
+  Endast projekt / Endast faser / Endast aktiviteter = Projekt → Fas → Aktivitet). Det är
+  INTE resurshierarkin Domain → Tribe → Team → Resurs (den finns i Resurservyn).
+- **Org-filter i Planvyn**: "Alla domäner"/"Alla tribes"/"Alla teams" (AND-semantik) —
+  se "Org-filter i Planvyn"-sektionen ovan. Rör ej utan behov.
+  Kräver att appen körs. Kräver Chrome på standardplatsen (se skriptets spawn).
 - **README.md**: start (docker + npm), 5–7 min demo-flöde steg-för-steg, kända
   begränsningar, komplett API-tabell. Skrivs på svenska.
-- Filer att behålla: `IMPL_PLAN.md`, `HANDOFF.md`, `Plan.md` (arkiverat), `README.md`.
+- Filer att behålla: `IMPL_PLAN.md`, `HANDOFF.md`, `Plan.md` (arkiverat), `README.md`,
+  `PRESENTATION_5MIN.md` (5-min presentationstext, se ovan).
 
-## Nästa steg (om mer arbete behövs)
+## Nästa steg (i ordning)
 
 1. (Valfritt) Uppgift 8: Jira-stub — mock/import av Jira-nycklar till aktiviteter.
 2. Eventuell städning: `[data-theme="dark"]`-CSS kvar som dead code i tokens/main.css.
-3. Om tid: test för share-knappens modal (frontendentest finns ej i projektet idag).
+3. Alla ändringar är ocommitade i git-repot — commita först när användaren efterfrårar.
+
+## Pitfalls / lärdomar
+
+- **Kontextstörning (agenten crashade ×2 2026-09-29):** ett grep utan tight
+  include_pattern matchade den minifierade `dist/assets/index-*.js`-bundle → ett enda
+  resultat ≈ 50k+ token > 131k-kontexten. REGEL: grep ALDRIG i dist/; include_pattern =
+  exakt relativ sökväg (t.ex. `src/components/plan/PlanView.jsx`); wildcardar
+  (`src/**/*.jsx`) matchar INTE på denna maskin; läsning i linjeintervall
+  (start_line/end_line) hellre än hel fil. Token-budget ~131k, fem andra personer kan
+  prompta parallellt → batcha verktygsanrop, håll output liten. Inga subagenter
+  (instabla — användarens order).
+- Rebuilda frontend-containern efter varje frontend-ändring
+  (`docker compose up -d --build frontend`), annars testar du mot gammal dist.
+- CDP: programmatiskt `.click()` klickar GENOM overlays — för "kan inte trycka"-
+  rapporter verifiera med riktiga klick: `Input.dispatchMouseEvent` +
+  `document.elementFromPoint` (mönstret i browser-check TEST 5). Multi-rads evals:
+  ALLTID blockform `(() => { ... return {...}; })()`; kort form `(() => ({...}))()` ger
+  SyntaxError. Umlauter (ö, å, ä) i eval-strängar är OK.
+- Terminal: bakgrundsprocesser dör när kommandot slutar — skriv script som spawnar
+  child (mönster: smoke.mjs/browser-check.mjs). Inga `$VAR`/`$(...)` i kommandon.
+  `tasklist` är UTF-16 → `grep -a`.
+- Filer är CRLF; Vite i Linux-containern är case-känslig (entry `index.html`, liten i).
+  `dist/` är git-tracked (gamla hash-ade assets visas deleted/untracked — normalt).
+  Root `style.css` + `script.js` är legacy (används ej av Vite-appen).
+- DB: SQLite `server/db/gantt_platform.db` (`node:sqlite`), auto-seed när tom,
+  `POST /api/demo/reset` återseedar ("Återställ demo" i header); testkörs re-seedar .db.

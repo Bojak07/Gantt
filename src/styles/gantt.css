@@ -168,7 +168,8 @@
 .tree-header-col-state { width: 80px; text-align: center; }
 .tree-header-col-dates { width: 85px; text-align: right; }
 .tree-header-col-progress { width: 45px; text-align: right; }
-.tree-header-col-assignee { width: 40px; text-align: center; }
+/* 72px: "Ansvarig" (versal, 11px) ryms utan att krocka med "Klart" */
+.tree-header-col-assignee { width: 72px; text-align: center; }
 
 .tree-body {
   flex: 1;
@@ -275,7 +276,7 @@
 }
 
 .tree-meta-assignee {
-  width: 40px;
+  width: 72px;
   display: flex;
   justify-content: center;
 }

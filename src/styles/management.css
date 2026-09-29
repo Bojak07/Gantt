@@ -9,6 +9,11 @@
   gap: 18px;
 }
 
+/* Sidscroll: barn får inte krympas, annars klipper korten innehållet */
+.management-view > * {
+  flex-shrink: 0;
+}
+
 .management-header {
   display: flex;
   align-items: flex-start;
