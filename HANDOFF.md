@@ -1,5 +1,35 @@
 # Agent Handoff — Implementationsplan (Project Planning Hub)
 
+## Kundfeedback 2026-10-22 – aktuell version
+
+Användaren valde bildförslag **A: utfällbara checkboxfilter** och inbyggd inloggning.
+Det ersätter tidigare avgränsningar om ingen dragning och inga konton nedan.
+
+- Ny kompakt PlanView, 30 px-rader, valbara extrakolumner och en gemensam
+  scrollbehållare med fast aktivitetsträd och rubrik.
+- Fritt flerval för projekt/team/tribe/domain/status, alla/inga/valfri kombination;
+  samma resultat i Gantt och tabell. Inställningar sparas per konto via API.
+- Dra för att flytta, kantdra för start/slut, flytta milstolpar. PATCH-sparande
+  med förväntade originaldatum skyddar mot överskrivning; fel återställer preview.
+- Beroenden uppdateras visuellt och varnar i båda riktningarna, även när en
+  föregångare flyttas. Ingen automatisk kaskadflyttning.
+- Datum + tid i formulär/API, dag/vecka med timmar, gamla månads-/årslägen kvar.
+  Svensk visning, UTC-datetime, äldre datum kvar som heldagar. ICS tar med tid.
+- Konton: ADMIN/EDITOR/VIEWER. Första administratören skapas i appen; sedan
+  skapar administratörer övriga konton. Sessioner och roller verifieras i API:t.
+  Läsare kan spara sin egen vy. SSO och lösenordsåterställning ingår inte.
+- Backend-Dockerfile kopierar nu även `shared/` (tids-/schemalogik).
+- Testerna använder en separat databas och startar egna servrar på lediga portar.
+
+Verifierat: **30/30 tester**, smoke-test godkänt. Webbläsare med isolerat dataset:
+50 aktiviteter, 67 rader inklusive grupper, 30 px radhöjd, fungerande scrollning;
+flytt, kantdragning och milstolpe sparas, två projekt/inga projekt fungerar,
+filter och datum överlever omladdning, läsare kan inte dra.
+Se README för start och detaljer. Inga commits skapade.
+
+Tidigare `browser-check.mjs` använder gamla PlanView-selektorer och saknar
+inloggningsflöde; använd inte dess Plan-test för den nya vyn utan uppdatering.
+
 Date: 2026-09-29 · **Svara på svenska.** Maskin: Windows, Git Bash (sh), Node v24.19.0.
 Baseline (verifierad 2026-09-29): `npm test` 0 fail · `npm run build` clean ·
 `node scripts/browser-check.mjs` alla steps OK (TEST 1–5, inkl. org-filter + riktiga

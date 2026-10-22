@@ -5,7 +5,7 @@ Modern, clean design (inspiration: Monday.com) — få huvudvyer, konsekventa kn
 färger, låg komplexitet.
 
 **Fem huvudvyer:** Portfölj · Plan · Resurser · Management · Presentation
-(de fyra sista filtrerar på valt projekt; Portfölj är toppnivå).
+(Plan stöder eget projekturval; Resurser, Management och Presentation använder valt projekt).
 
 **Status är alltid Röd/Gul/Grön** (RED/YELLOW/GREEN) för projekt och aktiviteter.
 Progress är ett eget %fält (0 % = ej startad, 100 % = klar).
@@ -44,6 +44,57 @@ npm run dev        # backend på :3001 + Vite på :5173 (proxy för /api)
 ```
 
 UI: http://localhost:5173
+
+### Inloggning och roller
+
+Första gången visar appen **Skapa administratörskonto**. Välj namn,
+användarnamn och ett valfritt, icke-tomt lösenord. Inga standardlösenord skapas.
+Klicka på ditt namn i sidhuvudet för att lägga till konton eller logga ut.
+
+- **Administratör**: redigerar och skapar konton.
+- **Redigerare**: redigerar planeringen.
+- **Läsare**: ser planeringen och sparar sina egna filter, men kan inte ändra data.
+
+Rollerna kontrolleras i API:t. Sessioner sparas med hashad token i databasen och
+en HttpOnly/SameSite-cookie. Lösenord lagras med salt och scrypt. Vid HTTPS:
+sätt `COOKIE_SECURE=true`. Befintliga delningslänkar fungerar utan inloggning och
+är fortsatt skrivskyddade. Demoåterställning raderar inte konton eller filterval.
+
+### Gantt – kundfeedback, alternativ A
+
+**Projekt, Team, Tribe, Domain och Status** har utfällbara checkboxfilter.
+Varje grupp stöder **Välj alla**, **Rensa** och valfria kombinationer. Flera val
+i samma grupp betyder något av alternativen; grupperna kombineras med OCH.
+En helt tom grupp ger noll träffar. Utan organisationsfilter visas också
+aktiviteter som saknar tilldelning. Filter, kolumner och zoom sparas på kontot
+och återställs vid nästa inloggning. Alla projektval gäller både Gantt och tabell.
+
+Vyn har 30 px höga rader, statuspunkt och aktivitetsnamn som standard.
+**Kolumner** slår på datum, progress och ansvarig. Under **Fler val** finns
+nivåfilter, expandera/fäll ihop, faser, beroenden och kalenderexport
+(kalenderexport visas när exakt ett projekt är valt).
+
+För administratörer och redigerare:
+
+- Dra stapeln i sidled för att flytta start och slut.
+- Dra vänster/höger kant för att ändra enbart start/slut.
+- Dra en milstolpe för att flytta dess tidpunkt.
+- Släpp för att spara direkt; **Esc** eller avbruten pekgest återställer förhandsvisningen.
+- Fel vid sparande visas och flytten återställs. Samtidiga datumändringar avvisas
+  med 409 och data laddas om, så en annan användares datum inte skrivs över.
+- Beroendepilar följer med. Konflikter markeras och listas; andra aktiviteter
+  flyttas inte automatiskt. Även en flytt av en föregångare kontrolleras.
+
+**Dag / Vecka** visar klockslag och använder 15-minuterssteg vid dragning.
+**1M / 3M / 6M / 12M / År** behålls med dagssteg. Mushjulet scrollar normalt;
+Ctrl + mushjul ändrar zoom. Dubbelklicka en stapel eller klicka namnet för formuläret.
+
+Formulärets **Ange klockslag** växlar mellan heldag och datum + tid.
+Svensk tid (`Europe/Stockholm`) används vid visning och inmatning; datetime lagras
+som ISO UTC med tidszon. Befintliga datum i `YYYY-MM-DD` behålls som heldagar med
+inkluderande slutdatum. Ett datetime-slut är exkluderande. `.ics` exporterar
+klockslag i UTC; en tidsatt milstolpe är en tidpunkt, enligt
+[RFC 5545 §3.6.1](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.6.1).
 
 ### Återställa demo-data
 
@@ -94,15 +145,14 @@ Team → Resurs), risker, problem och beslutslogg.
 
 ## Kända begränsningar
 
-- Inget mörkt läge, ingen critical path, ingen drag/drop, ingen
-  auto-scheduling — avsiktligt avgränsat i briefen.
+- Inget mörkt läge, ingen critical path eller automatisk omplanering.
 - Status är endast Röd/Gul/Grön; separata statusar som "on track / at risk /
   completed" finns medvetet inte (progress % är det egna fältet).
 - PDF-export sker via webbläsarens skrivdialog ("Spara som PDF"), inte som
   servergenererad fil.
 - Share-länkar är read-only och tokeniserade; återkallande av en token
   finns i API:t (`DELETE /api/projects/:id/share`) men inte i UI:t.
-- En användare i taget — inga konton eller inloggningshantering.
+- Inbyggda konton och roller; ingen SSO eller självbetjänad lösenordsåterställning.
 - Jira-integration (Jira-nycklar på aktiviteter) är valfri och ej
   inkluderad i denna leverans.
 
@@ -112,10 +162,20 @@ Team → Resurs), risker, problem och beslutslogg.
 
 Basis: `http://localhost:3001/api` (via UI:ets proxy `/api`).
 Statusvärden: `GREEN` / `YELLOW` / `RED`.
+Privata API-anrop kräver sessionscookie. Alla muterande anrop kräver
+`X-Requested-With: ProjectPlanningHub`; klienten sätter den automatiskt.
+Läsare får bara ändra sina egna filterinställningar. Datumfält på aktiviteter
+accepterar `YYYY-MM-DD` eller ISO datetime med `Z`/UTC-offset och valideras före sparande.
 
 | Metod | Endpoint | Beskrivning |
 |-------|----------|-------------|
 | GET | `/api/health` | Hälsokoll |
+| GET | `/api/auth/session` | Aktuell användare och om första administratören måste skapas |
+| POST | `/api/auth/setup` | Skapa första administratören, endast när konton saknas |
+| POST | `/api/auth/login` / `/api/auth/logout` | Inloggning / ogiltigförklara session |
+| GET / POST | `/api/auth/users` | Lista/skapa konton, endast administratör |
+| GET / PUT | `/api/auth/preferences` | Egna sparade vyinställningar |
+| PATCH | `/api/projects/work-items/:id/schedule` | Spara datum, kräver `start_date`, `end_date`, `expected_start`, `expected_end`; returnerar objekt + `conflicts` |
 | GET | `/api/projects` | Alla projekt + `status`, `phase`, `nextMilestone`, `totalBudget`, `updated_at`, `progress`; work items med `budget` |
 | POST | `/api/projects/projects` | Skapa projekt |
 | PUT | `/api/projects/projects/:id` | Uppdatera projekt (uppdaterar `updated_at`) |
@@ -149,10 +209,17 @@ Share-vyn renderas av samma React-app på rutorna `/share/:token`
 ## Tester & verifiering
 
 ```bash
-npm test                 # 20 tester (API, beräkningar, RAID, share, ICS)
+npm test                 # 30 tester, separat tillfällig databas och isolerade API-portar
 node scripts/smoke.mjs   # Live-smoke: startar servern, kollar nyckel-API:t
 npm run build            # Vite-produktionsbygge
 ```
+
+Tester och smoke-test arbetar i `.test-data/` och återställer inte användarens databas.
+Gantt-vyn är även manuellt verifierad i webbläsaren med 50 aktiviteter:
+checkboxar (alla/inga/två projekt), sparade filter efter omladdning, dragning,
+kantdragning, milstolpar, läsläge samt scrollning med synkade 30 px-rader.
+Det äldre `scripts/browser-check.mjs` använder den tidigare layoutens selektorer
+och är inte verifieringsskript för den nya vyn.
 
 ## Struktur
 

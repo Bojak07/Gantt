@@ -3,6 +3,7 @@ import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
 import { calculateRollups } from '../services/calculations.js';
 import { enrichProject } from '../services/projectEnrich.js';
+import { validSchedule, canonicalDate, dependencyConflicts, isDateOnly } from '../../shared/schedule.js';
 
 const router = Router();
 
@@ -268,6 +269,8 @@ router.post('/work-items', (req, res) => {
     if (!phase_id || !name || !start_date || !end_date) {
       return res.status(400).json({ error: 'phase_id, name, start_date, and end_date are required.' });
     }
+    const scheduleError = validSchedule(start_date, end_date, Boolean(is_milestone));
+    if (scheduleError) return res.status(400).json({ error: scheduleError });
     if (status && !VALID_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
     }
@@ -279,7 +282,7 @@ router.post('/work-items', (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, phase_id, name, description || '',
-      start_date, end_date, progress || 0,
+      canonicalDate(start_date), canonicalDate(end_date), progress || 0,
       status || 'GREEN', is_milestone ? 1 : 0, priority || 'MEDIUM', Math.max(0, Number(budget) || 0)
     );
     touchProjectForPhase(db, phase_id);
@@ -323,6 +326,11 @@ router.put('/work-items/:id', (req, res) => {
     }
     const db = getDatabase();
 
+    const existing = db.prepare('SELECT * FROM work_items WHERE id = ?').get(id);
+    if (!existing) return res.status(404).json({ error: 'Aktiviteten hittades inte.' });
+    const scheduleError = validSchedule(start_date ?? existing.start_date, end_date ?? existing.end_date, Boolean(is_milestone ?? existing.is_milestone));
+    if (scheduleError) return res.status(400).json({ error: scheduleError });
+
     db.prepare(`
       UPDATE work_items
       SET phase_id = COALESCE(?, phase_id),
@@ -337,7 +345,7 @@ router.put('/work-items/:id', (req, res) => {
           budget = COALESCE(?, budget)
       WHERE id = ?
     `).run(
-      phase_id ?? null, name ?? null, description ?? null, start_date ?? null, end_date ?? null,
+      phase_id ?? null, name ?? null, description ?? null, start_date ? canonicalDate(start_date) : null, end_date ? canonicalDate(end_date) : null,
       progress ?? null, status ?? null, is_milestone !== undefined ? (is_milestone ? 1 : 0) : null,
       priority ?? null, budget !== undefined ? Math.max(0, Number(budget)) : null, id
     );
@@ -370,8 +378,37 @@ router.put('/work-items/:id', (req, res) => {
 
     logChange(db, 'WORK_ITEM', id, 'UPDATE', `Updated work item ${id}`);
     const updated = db.prepare('SELECT * FROM work_items WHERE id = ?').get(id);
-    res.json(updated);
+    res.json({ ...updated, conflicts: dependencyConflicts(db.prepare('SELECT * FROM work_items').all(), db.prepare('SELECT * FROM dependencies').all()) });
   } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// A drag only patches dates; optimistic concurrency prevents overwriting another edit.
+router.patch('/work-items/:id/schedule', (req, res) => {
+  const db = getDatabase();
+  const item = db.prepare('SELECT * FROM work_items WHERE id = ?').get(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Aktiviteten hittades inte.' });
+  const { start_date, end_date, expected_start, expected_end } = req.body;
+  const error = validSchedule(start_date, end_date, Boolean(item.is_milestone));
+  if (error) return res.status(400).json({ error });
+  if (typeof expected_start !== 'string' || typeof expected_end !== 'string') return res.status(400).json({ error: 'Tidigare datum krävs för säker uppdatering.' });
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    const result = db.prepare('UPDATE work_items SET start_date = ?, end_date = ? WHERE id = ? AND start_date = ? AND end_date = ?')
+      .run(canonicalDate(start_date), canonicalDate(end_date), item.id, expected_start, expected_end);
+    if (!result.changes) {
+      db.exec('ROLLBACK');
+      return res.status(409).json({ error: 'Aktiviteten har ändrats av någon annan. Vyn har uppdaterats; försök igen.' });
+    }
+    touchProjectForPhase(db, item.phase_id);
+    logChange(db, 'WORK_ITEM', item.id, 'UPDATE', `Schedule changed by ${req.user?.id || 'unknown'}: ${start_date} – ${end_date}`);
+    const updated = db.prepare('SELECT * FROM work_items WHERE id = ?').get(item.id);
+    const conflicts = dependencyConflicts(db.prepare('SELECT * FROM work_items').all(), db.prepare('SELECT * FROM dependencies').all());
+    db.exec('COMMIT');
+    res.json({ ...updated, conflicts });
+  } catch (err) {
+    if (db.isTransaction) db.exec('ROLLBACK');
     res.status(500).json({ error: err.message });
   }
 });
@@ -462,8 +499,9 @@ router.get('/:id/milestones.ics', (req, res) => {
         'BEGIN:VEVENT',
         `UID:${item.id}@zupaviz`,
         `DTSTAMP:${dtStamp}`,
-        `DTSTART;VALUE=DATE:${start}`,
-        `DTEND;VALUE=DATE:${end}`,
+        isDateOnly(item.start_date) ? `DTSTART;VALUE=DATE:${start}` : `DTSTART:${new Date(item.start_date).toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+        // RFC 5545 §3.6.1: a timed point milestone has DTSTART and no DTEND.
+        ...(isDateOnly(item.start_date) ? [`DTEND;VALUE=DATE:${end}`] : []),
         `SUMMARY:${escapeIcsText(item.name)}`,
         `DESCRIPTION:${escapeIcsText(project.name)}`,
         'END:VEVENT'

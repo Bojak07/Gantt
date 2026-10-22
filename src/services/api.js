@@ -7,11 +7,12 @@ const BASE_URL = '/api';
 async function fetchJson(endpoint, options = {}) {
   const url = `${BASE_URL}${endpoint}`;
   const response = await fetch(url, {
+    ...options,
     headers: {
       'Content-Type': 'application/json',
+      'X-Requested-With': 'ProjectPlanningHub',
       ...options.headers
-    },
-    ...options
+    }
   });
 
   if (!response.ok) {
@@ -20,13 +21,24 @@ async function fetchJson(endpoint, options = {}) {
       const body = await response.json();
       if (body.error) errMsg = body.error;
     } catch {}
-    throw new Error(errMsg);
+    const error = new Error(errMsg);
+    error.status = response.status;
+    throw error;
   }
 
   return response.json();
 }
 
 export const api = {
+  session: () => fetchJson('/auth/session'),
+  login: data => fetchJson('/auth/login', { method: 'POST', body: JSON.stringify(data) }),
+  setup: data => fetchJson('/auth/setup', { method: 'POST', body: JSON.stringify(data) }),
+  logout: () => fetchJson('/auth/logout', { method: 'POST', body: '{}' }),
+  getPreferences: () => fetchJson('/auth/preferences'),
+  savePreferences: data => fetchJson('/auth/preferences', { method: 'PUT', body: JSON.stringify(data), keepalive: true }),
+  getUsers: () => fetchJson('/auth/users'),
+  createUser: data => fetchJson('/auth/users', { method: 'POST', body: JSON.stringify(data) }),
+  updateSchedule: (id, data) => fetchJson(`/projects/work-items/${id}/schedule`, { method: 'PATCH', body: JSON.stringify(data) }),
   // Hierarchy
   getHierarchy: () => fetchJson('/hierarchy'),
   createDomain: (data) => fetchJson('/hierarchy/domains', { method: 'POST', body: JSON.stringify(data) }),

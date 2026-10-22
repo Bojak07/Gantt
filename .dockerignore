@@ -6,3 +6,5 @@ server/db/*.db-wal
 server/db/*.db-shm
 *.log
 .env
+.test-data
+output

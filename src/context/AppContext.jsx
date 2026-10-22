@@ -5,6 +5,25 @@ const AppContext = createContext();
 
 export function AppProvider({ children }) {
   const [currentView, setCurrentView] = useState('plan'); // default to detailed Gantt plan
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [preferences, setPreferences] = useState({});
+  const [preferencesReady, setPreferencesReady] = useState(false);
+
+  const loadSession = useCallback(async () => {
+    const session = await api.session();
+    setUser(session.user);
+    setSetupRequired(session.setupRequired);
+    setPreferencesReady(false);
+    setPreferences(session.user ? await api.getPreferences() : {});
+    setPreferencesReady(true);
+    setAuthReady(true);
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    setProjectsData(await api.getProjects());
+  }, []);
   const [selectedProjectId, setSelectedProjectId] = useState(null); // valt projekt (per-projektvyer)
   const [projectsData, setProjectsData] = useState({ projects: [], flatPhases: [], flatWorkItems: [], dependencies: [] });
   const [hierarchyData, setHierarchyData] = useState({ tree: [], domains: [], tribes: [], teams: [], people: [] });
@@ -41,6 +60,7 @@ export function AppProvider({ children }) {
       setAuditHistory(histRes);
       setDecisions(decRes);
     } catch (err) {
+      if (err.status === 401) { setUser(null); setPreferencesReady(false); }
       console.error('Failed to load application data:', err);
       setError(err.message);
       addToast(`Error loading data: ${err.message}`, 'error');
@@ -62,12 +82,16 @@ export function AppProvider({ children }) {
   }, [addToast, refreshAll]);
 
   useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+    if (window.location.pathname.startsWith('/share/')) return;
+    loadSession().catch(err => { setError(err.message); setAuthReady(true); });
+  }, [loadSession]);
+  useEffect(() => { if (user) refreshAll(); }, [user, refreshAll]);
 
   return (
     <AppContext.Provider
       value={{
+        user, authReady, setupRequired, loadSession, preferences, setPreferences, preferencesReady,
+        canEdit: user?.role === 'ADMIN' || user?.role === 'EDITOR', refreshProjects,
         currentView,
         setCurrentView,
         selectedProjectId,

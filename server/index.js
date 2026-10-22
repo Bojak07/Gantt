@@ -1,5 +1,4 @@
 import express from 'express';
-import cors from 'cors';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabase } from './db/database.js';
@@ -16,15 +15,23 @@ import risksRouter from './routes/risks.js';
 import issuesRouter from './routes/issues.js';
 import shareRouter from './routes/share.js';
 import demoRouter from './routes/demo.js';
+import authRouter, { initAuth, sessionUser, requireUser, requireEditor } from './routes/auth.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-app.use(cors());
 app.use(express.json());
+// JSON mutation requests require a same-origin custom header (no cross-origin CORS).
+app.use('/api', (req, res, next) => {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && req.headers['x-requested-with'] !== 'ProjectPlanningHub') {
+    return res.status(403).json({ error: 'Anropet måste göras från appen.' });
+  }
+  next();
+});
 
 // Initialize DB and auto-seed if empty
 const db = getDatabase();
+initAuth(db);
 const projectCount = db.prepare('SELECT COUNT(*) as count FROM projects').get();
 if (projectCount.count === 0) {
   console.log('Database is empty. Running initial idempotent seed...');
@@ -32,6 +39,12 @@ if (projectCount.count === 0) {
 }
 
 // Register API Routes
+app.use('/api', sessionUser);
+app.use('/api/auth', authRouter);
+app.use('/api', (req, res, next) => {
+  if (req.path === '/health' || req.path.startsWith('/share/')) return next();
+  return ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? requireUser(req, res, next) : requireEditor(req, res, next);
+});
 app.use('/api/hierarchy', hierarchyRouter);
 app.use('/api/projects', projectsRouter);
 app.use('/api/capacity', capacityRouter);

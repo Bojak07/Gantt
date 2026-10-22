@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
+import AccountPanel, { ROLE_NAMES } from './AccountPanel.jsx';
 
 export default function Header() {
-  const { currentView, setCurrentView, resetDemo, refreshAll, loading } = useApp();
+  const { currentView, setCurrentView, resetDemo, refreshAll, loading, user, canEdit } = useApp();
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
   const handleReset = async () => {
@@ -30,7 +32,7 @@ export default function Header() {
           </div>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span className="brand-title">ZupaViz</span>
+              <span className="brand-title">Project Planning Hub</span>
               {/*<span className="brand-tag">Enterprise</span>*/}
             </div>
           </div>
@@ -55,10 +57,12 @@ export default function Header() {
       </div>
 
       <div className="header-actions">
+        <button className="btn btn-secondary" onClick={() => setAccountsOpen(true)} title={ROLE_NAMES[user?.role]}>{user?.name} · {ROLE_NAMES[user?.role]}</button>
+        {accountsOpen && <AccountPanel onClose={() => setAccountsOpen(false)} />}
         <button
           className="btn btn-secondary"
           onClick={handleReset}
-          disabled={resetting || loading}
+          disabled={resetting || loading || !canEdit}
           title="Återställ standarddemo-data i SQLite"
         >
           <i className={`fa-solid fa-arrow-rotate-left ${resetting ? 'fa-spin' : ''}`}></i>

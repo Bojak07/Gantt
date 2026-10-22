@@ -1,5 +1,7 @@
 # Dependencies
 node_modules/
+.test-data/
+output/verification/
 
 # SQLite runtime artifacts (WAL mode) — recreated on every server run
 *.db-wal

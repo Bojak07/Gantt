@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.js';
+import { isDateOnly, wallTime, localToIso, validSchedule } from '../../../shared/schedule.js';
 import { useApp } from '../../context/AppContext.jsx';
 
 // Dynamic defaults anchored to the current date (no hardcoded years)
@@ -38,14 +39,17 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
   const [allocatedHours, setAllocatedHours] = useState(80);
   const [dependencies, setDependencies] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [timed, setTimed] = useState(false);
 
   useEffect(() => {
     if (initialItem) {
       setName(initialItem.name || '');
       setDescription(initialItem.description || '');
       setPhaseId(initialItem.phase_id || defaultPhaseId || '');
-      setStartDate(initialItem.start_date || nextMonthStart());
-      setEndDate(initialItem.end_date || lastDayOf(initialItem.start_date || nextMonthStart()));
+      const hasTime = !isDateOnly(initialItem.start_date);
+      setTimed(hasTime);
+      setStartDate(hasTime ? wallTime(initialItem.start_date).slice(0, 16) : initialItem.start_date);
+      setEndDate(hasTime ? wallTime(initialItem.end_date).slice(0, 16) : initialItem.end_date);
       setProgress(initialItem.progress || 0);
       setStatus(normalizeStatus(initialItem.status));
       setIsMilestone(Boolean(initialItem.is_milestone));
@@ -61,6 +65,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
       }
       setDependencies(Array.isArray(initialItem.dependencies) ? initialItem.dependencies : []);
     } else {
+      setTimed(false);
       setName('');
       setDescription('');
       setPhaseId(defaultPhaseId || projectsData.flatPhases[0]?.id || '');
@@ -129,8 +134,8 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
         phase_id: phaseId,
         name,
         description,
-        start_date: startDate,
-        end_date: isMilestone ? startDate : endDate,
+        start_date: timed ? localToIso(startDate) : startDate,
+        end_date: timed ? localToIso(isMilestone ? startDate : endDate) : isMilestone ? startDate : endDate,
         progress: Number(progress),
         status,
         is_milestone: isMilestone ? 1 : 0,
@@ -139,6 +144,8 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
         assignments,
         dependencies
       };
+      const scheduleError = validSchedule(payload.start_date, payload.end_date, isMilestone);
+      if (scheduleError) throw new Error(scheduleError);
 
       if (initialItem?.id) {
         await api.updateWorkItem(initialItem.id, payload);
@@ -214,9 +221,10 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
 
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Startdatum *</label>
+                <label className="form-label" htmlFor="activity-start">Start{timed ? ' och tid' : 'datum'} *</label>
                 <input
-                  type="date"
+                  id="activity-start"
+                  type={timed ? 'datetime-local' : 'date'}
                   className="form-input"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
@@ -225,9 +233,10 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
               </div>
 
               <div className="form-group">
-                <label className="form-label">Slutdatum *</label>
+                <label className="form-label" htmlFor="activity-end">Slut{timed ? ' och tid' : 'datum'} *</label>
                 <input
-                  type="date"
+                  id="activity-end"
+                  type={timed ? 'datetime-local' : 'date'}
                   className="form-input"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
@@ -236,6 +245,13 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
                 />
               </div>
             </div>
+
+            <label className="gp-time-toggle"><input type="checkbox" checked={timed} onChange={e => {
+              const enabled = e.target.checked;
+              setTimed(enabled);
+              setStartDate(value => enabled ? `${value.slice(0, 10)}T09:00` : value.slice(0, 10));
+              setEndDate(value => enabled ? `${value.slice(0, 10)}T17:00` : value.slice(0, 10));
+            }} />Ange klockslag <small>Europe/Stockholm · annars heldag</small></label>
 
             <div className="form-row">
               <div className="form-group">

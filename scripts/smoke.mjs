@@ -3,15 +3,25 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mkdirSync, rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
 const PORT = 3999;
 const BASE = `http://localhost:${PORT}`;
+const testDirectory = path.join(root, '.test-data');
+mkdirSync(testDirectory, { recursive: true });
+const databasePath = path.join(testDirectory, `smoke-${process.pid}.db`);
+let sessionCookie;
+async function fetch(url, options = {}) {
+  return globalThis.fetch(url, { ...options, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ProjectPlanningHub', ...(sessionCookie ? { Cookie: sessionCookie } : {}), ...options.headers } });
+}
 
 const child = spawn(process.execPath, ['server/index.js'], {
   cwd: root,
-  env: { ...process.env, PORT: String(PORT) },
+  env: { ...process.env, PORT: String(PORT), GANTT_DB_PATH: databasePath },
+  windowsHide: true,
   stdio: ['ignore', 'pipe', 'pipe']
 });
 let serverLog = '';
@@ -41,6 +51,9 @@ async function waitForHealth() {
 try {
   await waitForHealth();
   console.log('PASS health');
+  const setup = await fetch(`${BASE}/api/auth/setup`, { method: 'POST', body: JSON.stringify({ username: 'smoke-admin', name: 'Smoke Test', password: randomBytes(24).toString('hex') }) });
+  if (!setup.ok) throw new Error('failed to create isolated test account');
+  sessionCookie = setup.headers.get('set-cookie').split(';')[0];
 
   // Projects enriched: status R/G/Y, phase, nextMilestone, totalBudget, updated_at
   const pj = await fetch(`${BASE}/api/projects`).then((r) => r.json());
@@ -105,6 +118,7 @@ try {
 } catch (e) {
   fail(e.message);
 } finally {
-  child.kill();
+  if (child.exitCode === null) await new Promise(resolve => { child.once('exit', resolve); child.kill(); });
+  for (const suffix of ['', '-wal', '-shm']) rmSync(databasePath + suffix, { force: true });
 }
 process.exit(0);

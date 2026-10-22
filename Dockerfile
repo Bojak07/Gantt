@@ -8,6 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
 COPY server ./server
+COPY shared ./shared
 
 ENV PORT=3001
 EXPOSE 3001

@@ -5,6 +5,7 @@ import { AppProvider } from './context/AppContext.jsx';
 import { ThemeProvider } from './context/ThemeContext.jsx';
 import './styles/main.css';
 import './styles/gantt.css';
+import './styles/plan.css';
 import './styles/resources.css';
 import './styles/presentation.css';
 
