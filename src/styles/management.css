@@ -118,7 +118,7 @@
 .status-bar-fill {
   height: 100%;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--status-completed), #60a5fa);
+  background: linear-gradient(90deg, var(--accent-main), var(--accent-pop));
 }
 
 .status-row-count {

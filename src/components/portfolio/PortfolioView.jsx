@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { api } from '../../services/api.js';
-import { formatShortDate } from '../../utils/dateUtils.js';
+import { describeNextMilestone } from '../../utils/dateUtils.js';
 import ProjectModal from './ProjectModal.jsx';
 import '../../styles/portfolio.css';
 
@@ -81,14 +81,10 @@ export default function PortfolioView() {
         <div>
           <h2 className="portfolio-title">Portfölj</h2>
           <p className="portfolio-subtitle">
-            Alla projekt — status, fas, nästa milstolpe och budget
+            Klicka på ett projekt för att öppna dess plan.
           </p>
         </div>
         <div className="portfolio-header-actions">
-          <button className="btn btn-secondary" onClick={() => setCurrentView('plan')}>
-            <i className="fa-solid fa-chart-gantt"></i>
-            <span>Öppna plan</span>
-          </button>
           <button className="btn btn-primary" onClick={openCreate}>
             <i className="fa-solid fa-plus"></i>
             <span>Nytt projekt</span>
@@ -123,7 +119,7 @@ export default function PortfolioView() {
           />
         </div>
         <div className="form-group">
-          <select className="form-select" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select className={`form-select ${statusFilter !== 'ALL' ? 'is-active' : ''}`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="ALL">Alla statusar</option>
             <option value="GREEN">Grön</option>
             <option value="YELLOW">Gul</option>
@@ -131,7 +127,7 @@ export default function PortfolioView() {
           </select>
         </div>
         <div className="form-group">
-          <select className="form-select" value={phaseFilter} onChange={(e) => setPhaseFilter(e.target.value)}>
+          <select className={`form-select ${phaseFilter !== 'ALL' ? 'is-active' : ''}`} value={phaseFilter} onChange={(e) => setPhaseFilter(e.target.value)}>
             <option value="ALL">Alla faser</option>
             {phaseOptions.map((ph) => (
               <option key={ph} value={ph}>{ph}</option>
@@ -166,7 +162,7 @@ export default function PortfolioView() {
               <div className="meta-item">
                 <span className="meta-label"><i className="fa-solid fa-flag"></i> Nästa milstolpe</span>
                 <span className="meta-value">
-                  {p.nextMilestone ? `${p.nextMilestone.name} (${formatShortDate(p.nextMilestone.date)})` : 'Inga kommande milstolpar'}
+                  {describeNextMilestone(p.nextMilestone)}
                 </span>
               </div>
               <div className="meta-item">
@@ -199,7 +195,7 @@ export default function PortfolioView() {
         {filtered.length === 0 && (
           <div className="portfolio-empty">
             <i className="fa-solid fa-folder-open"></i>
-            Inga projekt matchar sökningen/filter.
+            Inga projekt matchar sökningen eller filtren.
           </div>
         )}
       </div>

@@ -84,6 +84,11 @@
   color: var(--status-at-risk);
 }
 
+.summary-card-icon.critical {
+  background: var(--status-red-bg);
+  color: var(--status-red);
+}
+
 .summary-card-icon.completed {
   background: var(--status-not-started-bg);
   color: var(--status-not-started);
@@ -205,7 +210,7 @@
 .progress-fill {
   height: 100%;
   border-radius: 3px;
-  background: linear-gradient(90deg, var(--status-completed), #60a5fa);
+  background: linear-gradient(90deg, var(--accent-main), var(--accent-pop));
 }
 
 .portfolio-cell-progress span {

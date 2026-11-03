@@ -80,6 +80,34 @@ behövdes. Stav-/svarsfelen som noterades 2026-09-29 (rubrik "7.Extern",
   svarat med förklaring (vad som är/är ej interaktivt) + hard-refresh-tip. Om rapporten
   kommer igen: kör TEST 5 först.
 
+## UX-städning + nya exempelnamn (2026-11-03) — klart
+
+- Seed: alla projekt/faser/aktiviteter har nya, lättbegripliga svenska exempelnamn
+  ("Projekt A – Flytt till molnet" → "Fas 1 – Grundplattform" → "1.1 Sätta upp molnmiljö",
+  "Milstolpe – …"). Bokstäverna A–D följer startdatum (= API:ts sortering). Org-namn,
+  roller, risker, problem och beslut också på svenska. ID:n oförändrade (tester OK).
+  Befintlig DB behåller gamla namn tills "Återställ demo" körs.
+- Globalt projektval flyttat till headern (gäller Plan/Resurser/Management/Presentation,
+  delar `selectedProjectId`). Plan-trädet följer nu valet (tidigare bara tabellen).
+- Plan: verktygsrad i två rader (vy/sök/Filter + skapa-knappar; tidslinjekontroller +
+  legend + "Idag"). Filter (status/domän/tribe/team/nivå) i utfällbar rad med räknare
+  och "Rensa filter". Trädet: R/G/Y-prick, svenska datum ("15 jan – 30 nov"), allt utfällt
+  som standard, hovringsknappar (lägg till/redigera/ta bort), tomläge.
+- Svenska månader/datum i hela appen (`dateUtils`), beroendetyper i klartext
+  (`depTypeLabel`), "Progress" → "Klart", startvy = Portfölj, brand "ZupaViz",
+  `lang="sv"`, ThemeProvider + dark-tokens borttagna (ThemeContext.jsx är nu oanvänd).
+- Portfölj/Presentation visar inte längre passerade milstolpar som "nästa".
+- Tema: användarens ZupaViz-palett (`--bg-main`, `--accent-main` #421a4f m.fl.) ligger överst i
+  `src/styles/tokens.css`; appens tokens (`--primary`, `--bg-primary` …) mappas på den. Byt
+  färger där, inte i komponenterna. Brand = **ZupaViz**.
+- Tidslinjen är centrerad: `getCenteredViewport(zoom, centerDate)` i `dateUtils.js` ger ett
+  fönster (1 mån=31 d, 3 mån=91, 6 mån=183, 12 mån=365, 2 år=731) med centerDate exakt i mitten
+  och anpassat till bredden (ingen sidscroll). Standard = idag; ‹ › bläddrar ett halvt fönster,
+  "Idag" centrerar igen. "Helår" ersatt av "2 år" (12 mån finns kvar). Mushjul scrollar rader;
+  Ctrl+hjul zoomar.
+- Alla `<select>` har egen stil (main.css, sektionen "Dropdowns"): egen pil, accentfärgad fokus,
+  `.is-active` när ett filter är satt.
+
 ## Mission
 
 Implementera `IMPL_PLAN.md` (T4-lämning): R/G/Y-status, portfölj med sök/filter/kort,

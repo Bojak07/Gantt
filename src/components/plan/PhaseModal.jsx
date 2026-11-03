@@ -104,7 +104,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
               <input
                 type="text"
                 className="form-input"
-                placeholder="t.ex. Integration & verifiering"
+                placeholder="t.ex. Fas 3 – Test"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -167,7 +167,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
               </div>
 
               <div className="form-group">
-                <label className="form-label">Progress ({progress}%)</label>
+                <label className="form-label">Hur mycket är klart? ({progress} %)</label>
                 <input
                   type="range"
                   min="0"
@@ -194,7 +194,7 @@ export default function PhaseModal({ isOpen, onClose, initialPhase = null, defau
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               <i className="fa-solid fa-floppy-disk"></i>
-              <span>{saving ? 'Sparar...' : initialPhase?.id ? 'Spara ändringar' : 'Skapa fas'}</span>
+              <span>{saving ? 'Sparar…' : initialPhase?.id ? 'Spara ändringar' : 'Skapa fas'}</span>
             </button>
           </div>
         </form>

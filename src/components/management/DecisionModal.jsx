@@ -92,7 +92,7 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
               <input
                 type="text"
                 className="form-input"
-                placeholder="T.ex. Beslut om att accelerera ISO 20022-migrationen"
+                placeholder="t.ex. Skjuta upp lanseringen två veckor"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
@@ -152,7 +152,7 @@ export default function DecisionModal({ isOpen, onClose, initialDecision = null 
               <textarea
                 className="form-textarea"
                 rows="3"
-                placeholder="Affärsmotivering, förväntad påverkan och uppföljning…"
+                placeholder="Varför beslutet togs och vad det påverkar…"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
               ></textarea>

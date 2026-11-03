@@ -7,8 +7,8 @@
 export const CURRENT_YEAR = new Date().getFullYear();
 
 export const MONTH_NAMES = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+  'Jan', 'Feb', 'Mar', 'Apr', 'Maj', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'
 ];
 
 /**
@@ -17,9 +17,9 @@ export const MONTH_NAMES = [
 export function getQuarters(year) {
   return [
     { name: `Q1 ${year}`, months: ['Jan', 'Feb', 'Mar'], startMonth: 0, endMonth: 2 },
-    { name: `Q2 ${year}`, months: ['Apr', 'May', 'Jun'], startMonth: 3, endMonth: 5 },
+    { name: `Q2 ${year}`, months: ['Apr', 'Maj', 'Jun'], startMonth: 3, endMonth: 5 },
     { name: `Q3 ${year}`, months: ['Jul', 'Aug', 'Sep'], startMonth: 6, endMonth: 8 },
-    { name: `Q4 ${year}`, months: ['Oct', 'Nov', 'Dec'], startMonth: 9, endMonth: 11 }
+    { name: `Q4 ${year}`, months: ['Okt', 'Nov', 'Dec'], startMonth: 9, endMonth: 11 }
   ];
 }
 
@@ -80,7 +80,7 @@ export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = 
       bottomHeader = [];
       for (let d = 1; d <= totalDays; d++) {
         const dateObj = new Date(Date.UTC(year, mIdx, d));
-        const dayOfWeek = ['S', 'M', 'T', 'W', 'T', 'F', 'S'][dateObj.getUTCDay()];
+        const dayOfWeek = ['S', 'M', 'T', 'O', 'T', 'F', 'L'][dateObj.getUTCDay()];
         bottomHeader.push({
           name: `${d}`,
           sub: dayOfWeek,
@@ -101,7 +101,7 @@ export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = 
       topHeader = q.months.map((m) => ({ name: `${m} ${year}`, flex: 1 }));
       bottomHeader = [];
       for (let w = 1; w <= 13; w++) {
-        bottomHeader.push({ name: `W${w}`, flex: 1 });
+        bottomHeader.push({ name: `v${w}`, flex: 1 });
       }
       break;
     }
@@ -113,7 +113,7 @@ export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = 
       const endM = startM + 5;
       startDate = new Date(Date.UTC(year, startM, 1));
       endDate = new Date(Date.UTC(year, endM + 1, 0, 23, 59, 59));
-      label = hIdx === 0 ? `H1 ${year} (Jan – Jun)` : `H2 ${year} (Jul – Dec)`;
+      label = hIdx === 0 ? `Jan–jun ${year}` : `Jul–dec ${year}`;
 
       topHeader = (hIdx === 0 ? [quarters[0], quarters[1]] : [quarters[2], quarters[3]]).map((q) => ({ name: q.name, flex: 1 }));
       bottomHeader = MONTH_NAMES.slice(startM, endM + 1).map((m) => ({ name: m, flex: 1 }));
@@ -125,7 +125,7 @@ export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = 
     default: {
       startDate = getYearStartUTC(year);
       endDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59));
-      label = `Full Year ${year}`;
+      label = `Helår ${year}`;
 
       topHeader = quarters.map((q) => ({ name: q.name, flex: 1 }));
       bottomHeader = MONTH_NAMES.map((m) => ({ name: m, flex: 1 }));
@@ -188,12 +188,130 @@ export function calculateBarCoordinates(startStr, endStr, year = CURRENT_YEAR) {
 }
 
 /**
- * Formats YYYY-MM-DD into readable MMM DD.
+ * Formaterar YYYY-MM-DD till svenskt kortformat, t.ex. "15 jan".
  */
 export function formatShortDate(dateStr) {
   if (!dateStr) return '';
-  const parts = dateStr.split('-');
+  const parts = String(dateStr).split('-');
   if (parts.length < 3) return dateStr;
-  const month = MONTH_NAMES[parseInt(parts[1], 10) - 1];
-  return `${month} ${parseInt(parts[2], 10)}`;
+  const month = (MONTH_NAMES[parseInt(parts[1], 10) - 1] || '').toLowerCase();
+  return `${parseInt(parts[2], 10)} ${month}`;
+}
+
+/**
+ * Text för "nästa milstolpe". API:t faller tillbaka på en passerad milstolpe
+ * om inga framtida finns – då säger vi det tydligt i stället.
+ */
+export function describeNextMilestone(nm, emptyText = 'Inga kommande milstolpar') {
+  if (!nm || !nm.date) return emptyText;
+  const n = new Date();
+  const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  if (nm.date < today) return emptyText;
+  return `${nm.name} (${formatShortDate(nm.date)})`;
+}
+
+// ---------------------------------------------------------------------------
+// Centrerad tidslinje: varje zoomnivå visar ett fönster med valt datum
+// (standard = idag) exakt i mitten. Fönstret passar alltid på skärmen.
+// ---------------------------------------------------------------------------
+
+/** Antal dagar per zoomnivå (udda tal → mittdagen hamnar exakt i mitten). */
+export const ZOOM_SPAN_DAYS = { '1M': 31, '3M': 91, '6M': 183, '12M': 365, 'YEAR': 731 };
+
+export const ZOOM_LABELS = { '1M': '1 mån', '3M': '3 mån', '6M': '6 mån', '12M': '12 mån', 'YEAR': '2 år' };
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function todayISO() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+}
+
+export function toISODateUTC(date) {
+  return date.toISOString().slice(0, 10);
+}
+
+export function addDaysISO(dateStr, days) {
+  return toISODateUTC(new Date(parseDateUTC(dateStr).getTime() + days * DAY_MS));
+}
+
+function isoWeek(date) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  return Math.ceil(((d - yearStart) / DAY_MS + 1) / 7);
+}
+
+/**
+ * Bygger ett fönster på ZOOM_SPAN_DAYS[zoomLevel] dagar med centerDate i mitten.
+ * Header-cellerna har flex = antal dagar de täcker, så de linjerar med staplarna.
+ */
+export function getCenteredViewport(zoomLevel = 'YEAR', centerDate = todayISO()) {
+  const span = ZOOM_SPAN_DAYS[zoomLevel] || ZOOM_SPAN_DAYS.YEAR;
+  const half = Math.floor(span / 2);
+  const center = parseDateUTC(centerDate);
+  const startDate = new Date(center.getTime() - half * DAY_MS);
+  const endDate = new Date(startDate.getTime() + (span - 1) * DAY_MS);
+  const today = todayISO();
+
+  const days = [];
+  for (let i = 0; i < span; i++) days.push(new Date(startDate.getTime() + i * DAY_MS));
+
+  // Gruppera på- varandra-följande dagar med samma nyckel till celler
+  const group = (keyFn, nameFn) => {
+    const cells = [];
+    days.forEach((d) => {
+      const key = keyFn(d);
+      const last = cells[cells.length - 1];
+      if (last && last.key === key) {
+        last.flex += 1;
+        if (toISODateUTC(d) === today) last.current = true;
+      } else {
+        cells.push({ key, flex: 1, first: d, current: toISODateUTC(d) === today });
+      }
+    });
+    return cells.map((c) => ({ ...nameFn(c), flex: c.flex, current: c.current }));
+  };
+
+  const monthKey = (d) => `${d.getUTCFullYear()}-${d.getUTCMonth()}`;
+  const monthWithYear = (c) => ({ name: c.flex >= 6 ? `${MONTH_NAMES[c.first.getUTCMonth()]} ${c.first.getUTCFullYear()}` : '' });
+  const monthOnly = (c) => ({ name: c.flex >= 10 ? MONTH_NAMES[c.first.getUTCMonth()] : '' });
+
+  let topHeader;
+  let bottomHeader;
+  switch (zoomLevel) {
+    case '1M':
+      topHeader = group(monthKey, monthWithYear);
+      bottomHeader = group(
+        (d) => toISODateUTC(d),
+        (c) => ({ name: String(c.first.getUTCDate()), sub: ['S', 'M', 'T', 'O', 'T', 'F', 'L'][c.first.getUTCDay()] })
+      );
+      break;
+    case '3M':
+    case '6M':
+      topHeader = group(monthKey, monthWithYear);
+      bottomHeader = group(
+        (d) => `${d.getUTCFullYear()}-w${isoWeek(d)}`,
+        (c) => ({ name: c.flex >= 4 ? `v${isoWeek(c.first)}` : '' })
+      );
+      break;
+    case '12M':
+    case 'YEAR':
+    default:
+      topHeader = group((d) => String(d.getUTCFullYear()), (c) => ({ name: c.flex >= 20 ? String(c.first.getUTCFullYear()) : '' }));
+      bottomHeader = group(monthKey, monthOnly);
+      break;
+  }
+
+  const fmt = (d) => `${formatShortDate(toISODateUTC(d))} ${d.getUTCFullYear()}`;
+  return {
+    startDate,
+    endDate,
+    totalDays: span,
+    halfSpan: half,
+    topHeader,
+    bottomHeader,
+    label: `${fmt(startDate)} – ${fmt(endDate)}`
+  };
 }

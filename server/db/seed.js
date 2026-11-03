@@ -60,9 +60,9 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const domainsData = [
-    ['dom-1', 'Digital Banking & Channels', 'DBC', 'Omnichannel customer touchpoints, web portals, mobile banking apps, and self-service experiences.'],
-    ['dom-2', 'Core Banking & Cloud Platform', 'CBCP', 'Mission-critical core ledgers, real-time payments engine, cloud infrastructure, and partner API integrations.'],
-    ['dom-3', 'Security, Risk & Compliance', 'SRC', 'Zero Trust identity, biometric security, AML transaction monitoring, fraud detection, and regulatory governance.']
+    ['dom-1', 'Kund & kanaler', 'KUND', 'Allt kunden ser och använder: webb, app och självservice.'],
+    ['dom-2', 'Plattform & drift', 'PLATT', 'Gemensam teknisk grund: system, moln, betalningar och integrationer.'],
+    ['dom-3', 'Säkerhet & regelefterlevnad', 'SÄK', 'Inloggning, säkerhet, bedrägeriskydd och regelkrav.']
   ];
   domainsData.forEach((row) => insertDomain.run(...row));
 
@@ -73,12 +73,12 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const tribesData = [
-    ['trb-1-1', 'dom-1', 'Customer Experience Tribe', 'CX-TRB', 'Marcus Vance'],
-    ['trb-1-2', 'dom-1', 'Open Banking & Partner APIs Tribe', 'API-TRB', 'Elena Rostova'],
-    ['trb-2-1', 'dom-2', 'NextGen Cloud Infrastructure Tribe', 'CLOUD-TRB', 'Sophia Lin'],
-    ['trb-2-2', 'dom-2', 'Payments Modernization Tribe', 'PAY-TRB', 'David Sterling'],
-    ['trb-3-1', 'dom-3', 'Cyber Defense & Identity Tribe', 'SEC-TRB', 'Vikram Patel'],
-    ['trb-3-2', 'dom-3', 'Regulatory & AML Compliance Tribe', 'REG-TRB', 'Rachel Green']
+    ['trb-1-1', 'dom-1', 'Kundupplevelse', 'KUNDUPP', 'Marcus Vance'],
+    ['trb-1-2', 'dom-1', 'Integrationer', 'INTEGR', 'Elena Rostova'],
+    ['trb-2-1', 'dom-2', 'Moln & drift', 'MOLN', 'Sophia Lin'],
+    ['trb-2-2', 'dom-2', 'Betalningar', 'BETAL', 'David Sterling'],
+    ['trb-3-1', 'dom-3', 'Säkerhet', 'SÄKER', 'Vikram Patel'],
+    ['trb-3-2', 'dom-3', 'Regelefterlevnad', 'REGEL', 'Rachel Green']
   ];
   tribesData.forEach((row) => insertTribe.run(...row));
 
@@ -89,13 +89,13 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const teamsData = [
-    ['team-1-1-1', 'trb-1-1', 'Mobile Core Squad', 'MOB-SQD', 'Flutter, Native iOS/Android, and Mobile UI/UX'],
-    ['team-1-1-2', 'trb-1-1', 'Web Experience Squad', 'WEB-SQD', 'React 19, Design System, and Executive Portals'],
-    ['team-1-2-1', 'trb-1-2', 'API Gateway Squad', 'GW-SQD', 'OAuth2, Rate Limiting, Open Banking specs'],
-    ['team-2-1-1', 'trb-2-1', 'Cloud & DevOps Squad', 'OPS-SQD', 'AWS/Azure Landing Zones, Terraform & K8s'],
-    ['team-2-2-1', 'trb-2-2', 'Real-Time Payments Squad', 'RTP-SQD', 'ISO 20022, FedNow & High-speed Settlement'],
-    ['team-3-1-1', 'trb-3-1', 'Identity & Biometrics Squad', 'BIO-SQD', 'FIDO2, Biometric Enclaves & Passkeys'],
-    ['team-3-2-1', 'trb-3-2', 'Fraud & AML Analytics Squad', 'AML-SQD', 'Real-time ML scoring & Anomaly Detection']
+    ['team-1-1-1', 'trb-1-1', 'Team Mobilapp', 'MOBIL', 'Mobilappen för iOS och Android'],
+    ['team-1-1-2', 'trb-1-1', 'Team Webb', 'WEBB', 'Webbplats, kundportal och designsystem'],
+    ['team-1-2-1', 'trb-1-2', 'Team API', 'API', 'Kopplingar mellan system och partners'],
+    ['team-2-1-1', 'trb-2-1', 'Team Drift', 'DRIFT', 'Molnmiljö, servrar och automatisering'],
+    ['team-2-2-1', 'trb-2-2', 'Team Betalningar', 'BETAL', 'Betalflöden och avräkning'],
+    ['team-3-1-1', 'trb-3-1', 'Team Inloggning', 'INLOGG', 'Säker inloggning och behörigheter'],
+    ['team-3-2-1', 'trb-3-2', 'Team Analys', 'ANALYS', 'Dataanalys och bedrägeriskydd']
   ];
   teamsData.forEach((row) => insertTeam.run(...row));
 
@@ -106,22 +106,22 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const peopleData = [
-    ['pers-1', 'team-1-1-1', 'Marcus Vance', 'marcus.vance@bank.com', 'VP Product & Channels', 'MV', 40],
-    ['pers-2', 'team-1-1-1', 'Liam Chen', 'liam.chen@bank.com', 'Principal UI/UX Designer', 'LC', 40],
-    ['pers-3', 'team-1-1-1', 'Elena Rostova', 'elena.rostova@bank.com', 'Chief Architect', 'ER', 40],
-    ['pers-4', 'team-1-1-1', 'Sara Connor', 'sara.connor@bank.com', 'Senior Mobile Engineer', 'SC', 40],
-    ['pers-5', 'team-1-1-2', 'Maya Lin', 'maya.lin@bank.com', 'Lead Frontend Engineer', 'ML', 40],
-    ['pers-6', 'team-1-1-2', 'Alex Mercer', 'alex.mercer@bank.com', 'Fullstack React Engineer', 'AM', 40],
-    ['pers-7', 'team-1-2-1', 'Kavita Rao', 'kavita.rao@bank.com', 'API Platform Lead', 'KR', 40],
-    ['pers-8', 'team-1-2-1', 'Thomas Burke', 'thomas.burke@bank.com', 'Integration Specialist', 'TB', 40],
-    ['pers-9', 'team-2-1-1', 'Sophia Lin', 'sophia.lin@bank.com', 'DevOps & Cloud Architect', 'SL', 40],
-    ['pers-10', 'team-2-1-1', 'Jordan Hayes', 'jordan.hayes@bank.com', 'Kubernetes SRE', 'JH', 40],
-    ['pers-11', 'team-2-2-1', 'David Sterling', 'david.sterling@bank.com', 'Payments Solutions Lead', 'DS', 40],
-    ['pers-12', 'team-2-2-1', 'Chloe Bennett', 'chloe.bennett@bank.com', 'ISO 20022 Specialist', 'CB', 40],
-    ['pers-13', 'team-3-1-1', 'Vikram Patel', 'vikram.patel@bank.com', 'Head of Cyber Defense', 'VP', 40],
-    ['pers-14', 'team-3-1-1', 'Dr. Aris Thorne', 'aris.thorne@bank.com', 'Security Research Director', 'AT', 40],
-    ['pers-15', 'team-3-2-1', 'Rachel Green', 'rachel.green@bank.com', 'Head of Compliance', 'RG', 40],
-    ['pers-16', 'team-3-2-1', 'Tariq Mansoor', 'tariq.mansoor@bank.com', 'Machine Learning Engineer', 'TM', 160]
+    ['pers-1', 'team-1-1-1', 'Marcus Vance', 'marcus.vance@exempel.se', 'Produktchef', 'MV', 40],
+    ['pers-2', 'team-1-1-1', 'Liam Chen', 'liam.chen@exempel.se', 'UX-designer', 'LC', 40],
+    ['pers-3', 'team-1-1-1', 'Elena Rostova', 'elena.rostova@exempel.se', 'Arkitekt', 'ER', 40],
+    ['pers-4', 'team-1-1-1', 'Sara Connor', 'sara.connor@exempel.se', 'Apputvecklare', 'SC', 40],
+    ['pers-5', 'team-1-1-2', 'Maya Lin', 'maya.lin@exempel.se', 'Frontendutvecklare', 'ML', 40],
+    ['pers-6', 'team-1-1-2', 'Alex Mercer', 'alex.mercer@exempel.se', 'Webbutvecklare', 'AM', 40],
+    ['pers-7', 'team-1-2-1', 'Kavita Rao', 'kavita.rao@exempel.se', 'API-ansvarig', 'KR', 40],
+    ['pers-8', 'team-1-2-1', 'Thomas Burke', 'thomas.burke@exempel.se', 'Integrationsutvecklare', 'TB', 40],
+    ['pers-9', 'team-2-1-1', 'Sophia Lin', 'sophia.lin@exempel.se', 'Molnarkitekt', 'SL', 40],
+    ['pers-10', 'team-2-1-1', 'Jordan Hayes', 'jordan.hayes@exempel.se', 'Drifttekniker', 'JH', 40],
+    ['pers-11', 'team-2-2-1', 'David Sterling', 'david.sterling@exempel.se', 'Betalningsansvarig', 'DS', 40],
+    ['pers-12', 'team-2-2-1', 'Chloe Bennett', 'chloe.bennett@exempel.se', 'Betalningsutvecklare', 'CB', 40],
+    ['pers-13', 'team-3-1-1', 'Vikram Patel', 'vikram.patel@exempel.se', 'Säkerhetschef', 'VP', 40],
+    ['pers-14', 'team-3-1-1', 'Aris Thorne', 'aris.thorne@exempel.se', 'Säkerhetsexpert', 'AT', 40],
+    ['pers-15', 'team-3-2-1', 'Rachel Green', 'rachel.green@exempel.se', 'Regelansvarig', 'RG', 40],
+    ['pers-16', 'team-3-2-1', 'Tariq Mansoor', 'tariq.mansoor@exempel.se', 'Dataanalytiker', 'TM', 40]
   ];
   peopleData.forEach((row) => insertPerson.run(...row));
 
@@ -132,10 +132,10 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const projectsArr = [
-    ['proj-1', 'Global Digital Transformation', 'DX-MAIN', 'Omnichannel banking overhaul including mobile app v4, zero trust security, and open banking microservices.', 'GREEN', d(1, 15), d(11, 30), 'pers-1', 2900000.00],
-    ['proj-2', 'ISO 20022 Real-Time Payments', 'RTP-CORE', 'Modernize interbank settlement pipelines for FedNow and SEPA instant transactions.', 'YELLOW', d(2, 1), d(9, 30), 'pers-11', 1400000.00],
-    ['proj-3', 'AI-Powered AML & Fraud Analytics', 'AML-AI', 'Real-time transaction scoring model and automated suspicious activity report generator.', 'RED', d(3, 1), d(10, 31), 'pers-14', 1350000.00],
-    ['proj-4', 'Cloud Landing Zone & Migration', 'CLOUD-MIG', 'Multi-region AWS/Azure infrastructure with automated FinOps and zero trust compliance.', 'GREEN', d(1, 10), d(8, 31), 'pers-9', 1100000.00]
+    ['proj-1', 'Projekt B – Ny kundportal', 'PROJ-B', 'Exempelprojekt: ny webbportal och mobilapp för kunderna.', 'GREEN', d(1, 15), d(11, 30), 'pers-1', 2900000.00],
+    ['proj-2', 'Projekt C – Nytt betalsystem', 'PROJ-C', 'Exempelprojekt: snabbare betalningar mellan banker.', 'YELLOW', d(2, 1), d(9, 30), 'pers-11', 1400000.00],
+    ['proj-3', 'Projekt D – Bedrägeriskydd', 'PROJ-D', 'Exempelprojekt: upptäcka misstänkta transaktioner automatiskt.', 'RED', d(3, 1), d(10, 31), 'pers-14', 1350000.00],
+    ['proj-4', 'Projekt A – Flytt till molnet', 'PROJ-A', 'Exempelprojekt: flytta system och databaser till molnet.', 'GREEN', d(1, 10), d(8, 31), 'pers-9', 1100000.00]
   ];
   projectsArr.forEach((row) => insertProject.run(...row));
 
@@ -146,22 +146,22 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const phasesData = [
-    ['ph-1-1', 'proj-1', 'Architecture & Design System', 1, d(1, 15), d(3, 31), 'GREEN', 100],
-    ['ph-1-2', 'proj-1', 'Core Client & API Build', 2, d(3, 1), d(6, 30), 'GREEN', 75],
-    ['ph-1-3', 'proj-1', 'Security & Biometric Integration', 3, d(5, 15), d(8, 31), 'YELLOW', 40],
-    ['ph-1-4', 'proj-1', 'Pilot & Global Rollout', 4, d(8, 1), d(11, 30), 'GREEN', 0],
+    ['ph-1-1', 'proj-1', 'Fas 1 – Förstudie & design', 1, d(1, 15), d(3, 31), 'GREEN', 100],
+    ['ph-1-2', 'proj-1', 'Fas 2 – Utveckling', 2, d(3, 1), d(6, 30), 'GREEN', 75],
+    ['ph-1-3', 'proj-1', 'Fas 3 – Säkerhet & test', 3, d(5, 15), d(8, 31), 'YELLOW', 40],
+    ['ph-1-4', 'proj-1', 'Fas 4 – Lansering', 4, d(8, 1), d(11, 30), 'GREEN', 0],
 
-    ['ph-2-1', 'proj-2', 'ISO 20022 Schema Mapping', 1, d(2, 1), d(4, 15), 'GREEN', 100],
-    ['ph-2-2', 'proj-2', 'Real-Time Engine & Clearing APIs', 2, d(4, 1), d(7, 31), 'YELLOW', 60],
-    ['ph-2-3', 'proj-2', 'Certification & Live Pilot', 3, d(7, 15), d(9, 30), 'GREEN', 0],
+    ['ph-2-1', 'proj-2', 'Fas 1 – Kravanalys', 1, d(2, 1), d(4, 15), 'GREEN', 100],
+    ['ph-2-2', 'proj-2', 'Fas 2 – Utveckling', 2, d(4, 1), d(7, 31), 'YELLOW', 60],
+    ['ph-2-3', 'proj-2', 'Fas 3 – Test & lansering', 3, d(7, 15), d(9, 30), 'GREEN', 0],
 
-    ['ph-3-1', 'proj-3', 'Data Pipeline & Anomaly Models', 1, d(3, 1), d(5, 31), 'GREEN', 80],
-    ['ph-3-2', 'proj-3', 'Real-Time Scoring Integration', 2, d(5, 1), d(8, 31), 'RED', 35],
-    ['ph-3-3', 'proj-3', 'Regulatory Validation & Audit', 3, d(8, 15), d(10, 31), 'GREEN', 0],
+    ['ph-3-1', 'proj-3', 'Fas 1 – Data & analys', 1, d(3, 1), d(5, 31), 'GREEN', 80],
+    ['ph-3-2', 'proj-3', 'Fas 2 – Integration', 2, d(5, 1), d(8, 31), 'RED', 35],
+    ['ph-3-3', 'proj-3', 'Fas 3 – Granskning', 3, d(8, 15), d(10, 31), 'GREEN', 0],
 
-    ['ph-4-1', 'proj-4', 'Landing Zone & Security Baseline', 1, d(1, 10), d(3, 31), 'GREEN', 100],
-    ['ph-4-2', 'proj-4', 'Database & Kubernetes Clusters', 2, d(3, 15), d(6, 15), 'YELLOW', 70],
-    ['ph-4-3', 'proj-4', 'Legacy Workload Cutover', 3, d(6, 1), d(8, 31), 'GREEN', 10]
+    ['ph-4-1', 'proj-4', 'Fas 1 – Grundplattform', 1, d(1, 10), d(3, 31), 'GREEN', 100],
+    ['ph-4-2', 'proj-4', 'Fas 2 – Databaser & drift', 2, d(3, 15), d(6, 15), 'YELLOW', 70],
+    ['ph-4-3', 'proj-4', 'Fas 3 – Flytt av system', 3, d(6, 1), d(8, 31), 'GREEN', 10]
   ];
   phasesData.forEach((row) => insertPhase.run(...row));
 
@@ -172,40 +172,40 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const workItemsData = [
-    ['item-1-1-1', 'ph-1-1', 'Design System & Figma Component Library', 'Tokens, high-contrast colors, accessibility audit', d(1, 15), d(2, 28), 100, 'GREEN', 0, 'HIGH', 180000],
-    ['item-1-1-2', 'ph-1-1', 'Enterprise Cloud Architecture Baseline', 'VPC topology, security enclaves, key management', d(1, 20), d(3, 15), 100, 'GREEN', 0, 'CRITICAL', 240000],
-    ['item-1-1-3', 'ph-1-1', 'Architecture Sign-Off', 'Executive architectural review and governance approval', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'CRITICAL', 60000],
+    ['item-1-1-1', 'ph-1-1', '1.1 Designskisser', 'Skisser, färger och komponenter för portalen', d(1, 15), d(2, 28), 100, 'GREEN', 0, 'HIGH', 180000],
+    ['item-1-1-2', 'ph-1-1', '1.2 Teknisk arkitektur', 'Hur systemet ska byggas och hänga ihop', d(1, 20), d(3, 15), 100, 'GREEN', 0, 'CRITICAL', 240000],
+    ['item-1-1-3', 'ph-1-1', 'Milstolpe – Design godkänd', 'Design och arkitektur godkänns av styrgruppen', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'CRITICAL', 60000],
 
-    ['item-1-2-1', 'ph-1-2', 'Cross-Platform Flutter Mobile Client', 'Core account balances, card controls, transactions', d(3, 1), d(5, 15), 85, 'GREEN', 0, 'HIGH', 420000],
-    ['item-1-2-2', 'ph-1-2', 'Open Banking Account Aggregation API', 'OAuth2 consent flow and AISP endpoint implementation', d(3, 15), d(5, 31), 70, 'GREEN', 0, 'HIGH', 260000],
-    ['item-1-2-3', 'ph-1-2', 'Executive Web Portal v2', 'Corporate treasury dashboard and multi-signatory approvals', d(4, 1), d(6, 30), 60, 'GREEN', 0, 'MEDIUM', 300000],
+    ['item-1-2-1', 'ph-1-2', '2.1 Bygga mobilappen', 'Konto, kort och transaktioner i appen', d(3, 1), d(5, 15), 85, 'GREEN', 0, 'HIGH', 420000],
+    ['item-1-2-2', 'ph-1-2', '2.2 Bygga API-kopplingar', 'Kopplingar mellan portalen och bankens system', d(3, 15), d(5, 31), 70, 'GREEN', 0, 'HIGH', 260000],
+    ['item-1-2-3', 'ph-1-2', '2.3 Bygga webbportalen', 'Kundportalen i webbläsaren', d(4, 1), d(6, 30), 60, 'GREEN', 0, 'MEDIUM', 300000],
 
-    ['item-1-3-1', 'ph-1-3', 'FIDO2 Biometric Auth & Enclave Security', 'Passkeys, FaceID integration, cryptographic key attestation', d(5, 15), d(7, 15), 50, 'GREEN', 0, 'CRITICAL', 350000],
-    ['item-1-3-2', 'ph-1-3', 'External Penetration Testing & Threat Model', 'Third-party whitebox audit and red team exercise', d(7, 1), d(8, 15), 20, 'YELLOW', 0, 'HIGH', 150000],
-    ['item-1-3-3', 'ph-1-3', 'Mobile Beta Launch & User Sandbox', 'Closed pilot for 5,000 corporate testers', d(8, 31), d(8, 31), 0, 'GREEN', 1, 'CRITICAL', 90000],
+    ['item-1-3-1', 'ph-1-3', '3.1 Säker inloggning', 'Inloggning med BankID och biometri', d(5, 15), d(7, 15), 50, 'GREEN', 0, 'CRITICAL', 350000],
+    ['item-1-3-2', 'ph-1-3', '3.2 Säkerhetstest', 'Extern part testar säkerheten', d(7, 1), d(8, 15), 20, 'YELLOW', 0, 'HIGH', 150000],
+    ['item-1-3-3', 'ph-1-3', 'Milstolpe – Betaversion klar', 'Testgrupp får börja använda portalen', d(8, 31), d(8, 31), 0, 'GREEN', 1, 'CRITICAL', 90000],
 
-    ['item-1-4-1', 'ph-1-4', 'Regional Bank Cutover Wave 1', 'North America and EMEA digital banking migration', d(8, 1), d(10, 15), 0, 'GREEN', 0, 'HIGH', 380000],
-    ['item-1-4-2', 'ph-1-4', 'APAC Regional Migration Wave 2', 'Asia-Pacific multi-currency accounts rollout', d(9, 15), d(11, 15), 0, 'YELLOW', 0, 'MEDIUM', 320000],
-    ['item-1-4-3', 'ph-1-4', 'Global Production Go-Live', 'Full customer cutover and legacy portal decommission', d(11, 30), d(11, 30), 0, 'GREEN', 1, 'CRITICAL', 120000],
+    ['item-1-4-1', 'ph-1-4', '4.1 Lansering steg 1', 'Första kundgruppen flyttas över', d(8, 1), d(10, 15), 0, 'GREEN', 0, 'HIGH', 380000],
+    ['item-1-4-2', 'ph-1-4', '4.2 Lansering steg 2', 'Resterande kunder flyttas över', d(9, 15), d(11, 15), 0, 'YELLOW', 0, 'MEDIUM', 320000],
+    ['item-1-4-3', 'ph-1-4', 'Milstolpe – Go-live', 'Alla kunder använder nya portalen', d(11, 30), d(11, 30), 0, 'GREEN', 1, 'CRITICAL', 120000],
 
-    ['item-2-1-1', 'ph-2-1', 'ISO 20022 Pacs.008 & Pain.001 Mapping', 'XML message validator and schema parsers', d(2, 1), d(3, 31), 100, 'GREEN', 0, 'HIGH', 220000],
-    ['item-2-1-2', 'ph-2-1', 'Schema Gateway Validation Milestone', 'Clearing house testbed schema sign-off', d(4, 15), d(4, 15), 100, 'GREEN', 1, 'HIGH', 80000],
-    ['item-2-2-1', 'ph-2-2', 'Sub-Second Settlement Pipeline Core', 'Distributed messaging and ledger integration', d(4, 1), d(6, 30), 65, 'GREEN', 0, 'CRITICAL', 450000],
-    ['item-2-2-2', 'ph-2-2', 'Clearing House Connectors (FedNow / SEPA)', 'High-throughput secure communication channels', d(5, 1), d(7, 31), 50, 'YELLOW', 0, 'HIGH', 280000],
-    ['item-2-3-1', 'ph-2-3', 'End-to-End Clearing Certification', 'Regulatory compliance and automated stress tests', d(7, 15), d(9, 15), 0, 'GREEN', 0, 'CRITICAL', 200000],
-    ['item-2-3-2', 'ph-2-3', 'Instant Payments Live Launch', 'Official live clearing activation', d(9, 30), d(9, 30), 0, 'GREEN', 1, 'CRITICAL', 100000],
+    ['item-2-1-1', 'ph-2-1', '1.1 Kartlägga betalformat', 'Gå igenom vilka meddelandeformat som behövs', d(2, 1), d(3, 31), 100, 'GREEN', 0, 'HIGH', 220000],
+    ['item-2-1-2', 'ph-2-1', 'Milstolpe – Krav godkända', 'Kraven godkänns av beställaren', d(4, 15), d(4, 15), 100, 'GREEN', 1, 'HIGH', 80000],
+    ['item-2-2-1', 'ph-2-2', '2.1 Bygga betalmotorn', 'Kärnan som hanterar betalningarna', d(4, 1), d(6, 30), 65, 'GREEN', 0, 'CRITICAL', 450000],
+    ['item-2-2-2', 'ph-2-2', '2.2 Koppla till andra banker', 'Anslutning till clearinghus', d(5, 1), d(7, 31), 50, 'YELLOW', 0, 'HIGH', 280000],
+    ['item-2-3-1', 'ph-2-3', '3.1 Certifiering & test', 'Belastningstest och godkännande', d(7, 15), d(9, 15), 0, 'GREEN', 0, 'CRITICAL', 200000],
+    ['item-2-3-2', 'ph-2-3', 'Milstolpe – Betalsystem i drift', 'Nya betalsystemet tas i bruk', d(9, 30), d(9, 30), 0, 'GREEN', 1, 'CRITICAL', 100000],
 
-    ['item-3-1-1', 'ph-3-1', 'High-Frequency Feature Store Pipeline', 'Kafka streaming feature generation engine', d(3, 1), d(4, 30), 90, 'GREEN', 0, 'HIGH', 260000],
-    ['item-3-1-2', 'ph-3-1', 'Graph Neural Network Anomaly Model', 'Model training on 50M historical transaction graphs', d(4, 1), d(5, 31), 70, 'YELLOW', 0, 'HIGH', 310000],
-    ['item-3-2-1', 'ph-3-2', 'Low-Latency Real-Time Scoring Gateway', 'Sub-10ms inference microservice behind API gateway', d(5, 1), d(7, 31), 35, 'RED', 0, 'CRITICAL', 340000],
-    ['item-3-2-2', 'ph-3-2', 'Automated SAR Filing Dashboard', 'Compliance officer case management review tool', d(6, 15), d(8, 31), 30, 'RED', 0, 'MEDIUM', 180000],
-    ['item-3-3-1', 'ph-3-3', 'Regulatory Compliance Audit & Backtesting', 'Third-party model validation against FINRA rules', d(8, 15), d(10, 31), 0, 'GREEN', 0, 'CRITICAL', 220000],
+    ['item-3-1-1', 'ph-3-1', '1.1 Samla in data', 'Bygga flöde som samlar transaktionsdata', d(3, 1), d(4, 30), 90, 'GREEN', 0, 'HIGH', 260000],
+    ['item-3-1-2', 'ph-3-1', '1.2 Träna analysmodell', 'Modell som hittar avvikande transaktioner', d(4, 1), d(5, 31), 70, 'YELLOW', 0, 'HIGH', 310000],
+    ['item-3-2-1', 'ph-3-2', '2.1 Koppla in modellen', 'Modellen bedömer transaktioner i realtid', d(5, 1), d(7, 31), 35, 'RED', 0, 'CRITICAL', 340000],
+    ['item-3-2-2', 'ph-3-2', '2.2 Bygga granskningsverktyg', 'Verktyg där handläggare granskar larm', d(6, 15), d(8, 31), 30, 'RED', 0, 'MEDIUM', 180000],
+    ['item-3-3-1', 'ph-3-3', '3.1 Extern granskning', 'Oberoende part granskar modellen', d(8, 15), d(10, 31), 0, 'GREEN', 0, 'CRITICAL', 220000],
 
-    ['item-4-1-1', 'ph-4-1', 'Multi-Region Terraform Landing Zone', 'Automated AWS/Azure infrastructure provisioning', d(1, 10), d(3, 15), 100, 'GREEN', 0, 'HIGH', 200000],
-    ['item-4-1-2', 'ph-4-1', 'Infrastructure Security Baseline Approved', 'SOC2 / ISO 27001 readiness review', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'HIGH', 70000],
-    ['item-4-2-1', 'ph-4-2', 'Managed PostgreSQL & Redis Clusters', 'High-availability cross-zone database replication', d(3, 15), d(5, 31), 80, 'YELLOW', 0, 'HIGH', 260000],
-    ['item-4-2-2', 'ph-4-2', 'Kubernetes GitOps & ArgoCD Pipeline', 'Canary deployments, auto-scaling, and telemetry', d(4, 1), d(6, 15), 60, 'GREEN', 0, 'MEDIUM', 190000],
-    ['item-4-3-1', 'ph-4-3', 'Mainframe Legacy Batch Offloading', 'Event-driven sync pipeline and shadow testing', d(6, 1), d(8, 31), 10, 'GREEN', 0, 'CRITICAL', 330000]
+    ['item-4-1-1', 'ph-4-1', '1.1 Sätta upp molnmiljö', 'Grundläggande molninfrastruktur', d(1, 10), d(3, 15), 100, 'GREEN', 0, 'HIGH', 200000],
+    ['item-4-1-2', 'ph-4-1', 'Milstolpe – Säkerhet godkänd', 'Säkerhetsgranskning av molnmiljön klar', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'HIGH', 70000],
+    ['item-4-2-1', 'ph-4-2', '2.1 Flytta databaser', 'Databaser flyttas till molnet', d(3, 15), d(5, 31), 80, 'YELLOW', 0, 'HIGH', 260000],
+    ['item-4-2-2', 'ph-4-2', '2.2 Automatisera driftsättning', 'Automatiska uppdateringar och övervakning', d(4, 1), d(6, 15), 60, 'GREEN', 0, 'MEDIUM', 190000],
+    ['item-4-3-1', 'ph-4-3', '3.1 Flytta gamla system', 'Äldre system flyttas och stängs av', d(6, 1), d(8, 31), 10, 'GREEN', 0, 'CRITICAL', 330000]
   ];
   workItemsData.forEach((row) => insertWorkItem.run(...row));
 
@@ -216,55 +216,55 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const assignmentsData = [
-    ['asgn-1', 'item-1-1-1', 'pers-2', 'team-1-1-1', 180, 100, 'Lead UX Designer'],
-    ['asgn-2', 'item-1-1-1', 'pers-5', 'team-1-1-2', 120, 75, 'Frontend Component Architect'],
-    ['asgn-3', 'item-1-1-2', 'pers-3', 'team-1-1-1', 160, 100, 'Chief Architect'],
-    ['asgn-4', 'item-1-1-2', 'pers-9', 'team-2-1-1', 160, 100, 'Cloud Infrastructure Architect'],
-    ['asgn-5', 'item-1-1-3', 'pers-1', 'team-1-1-1', 40, 50, 'Portfolio Sponsor'],
-    ['asgn-6', 'item-1-1-3', 'pers-3', 'team-1-1-1', 40, 50, 'Chief Architect'],
+    ['asgn-1', 'item-1-1-1', 'pers-2', 'team-1-1-1', 180, 100, 'UX-designer'],
+    ['asgn-2', 'item-1-1-1', 'pers-5', 'team-1-1-2', 120, 75, 'Frontendutvecklare'],
+    ['asgn-3', 'item-1-1-2', 'pers-3', 'team-1-1-1', 160, 100, 'Arkitekt'],
+    ['asgn-4', 'item-1-1-2', 'pers-9', 'team-2-1-1', 160, 100, 'Molnarkitekt'],
+    ['asgn-5', 'item-1-1-3', 'pers-1', 'team-1-1-1', 40, 50, 'Beslutsfattare'],
+    ['asgn-6', 'item-1-1-3', 'pers-3', 'team-1-1-1', 40, 50, 'Arkitekt'],
 
-    ['asgn-7', 'item-1-2-1', 'pers-4', 'team-1-1-1', 320, 100, 'Lead Mobile Engineer'],
-    ['asgn-8', 'item-1-2-1', 'pers-2', 'team-1-1-1', 140, 50, 'UI Designer'],
-    ['asgn-9', 'item-1-2-2', 'pers-7', 'team-1-2-1', 280, 100, 'API Architect'],
-    ['asgn-10', 'item-1-2-2', 'pers-8', 'team-1-2-1', 240, 100, 'Integration Engineer'],
-    ['asgn-11', 'item-1-2-3', 'pers-5', 'team-1-1-2', 260, 100, 'Lead Web Engineer'],
-    ['asgn-12', 'item-1-2-3', 'pers-6', 'team-1-1-2', 260, 100, 'Fullstack React Engineer'],
+    ['asgn-7', 'item-1-2-1', 'pers-4', 'team-1-1-1', 320, 100, 'Apputvecklare'],
+    ['asgn-8', 'item-1-2-1', 'pers-2', 'team-1-1-1', 140, 50, 'UX-designer'],
+    ['asgn-9', 'item-1-2-2', 'pers-7', 'team-1-2-1', 280, 100, 'API-ansvarig'],
+    ['asgn-10', 'item-1-2-2', 'pers-8', 'team-1-2-1', 240, 100, 'Integrationsutvecklare'],
+    ['asgn-11', 'item-1-2-3', 'pers-5', 'team-1-1-2', 260, 100, 'Frontendutvecklare'],
+    ['asgn-12', 'item-1-2-3', 'pers-6', 'team-1-1-2', 260, 100, 'Webbutvecklare'],
 
-    ['asgn-13', 'item-1-3-1', 'pers-13', 'team-3-1-1', 220, 100, 'Cyber Defense Lead'],
-    ['asgn-14', 'item-1-3-1', 'pers-14', 'team-3-1-1', 180, 100, 'Security Research Director'],
-    ['asgn-15', 'item-1-3-2', 'pers-13', 'team-3-1-1', 160, 100, 'Penetration Test Lead'],
-    ['asgn-16', 'item-1-3-3', 'pers-1', 'team-1-1-1', 40, 50, 'Beta Launch Lead'],
+    ['asgn-13', 'item-1-3-1', 'pers-13', 'team-3-1-1', 220, 100, 'Säkerhetschef'],
+    ['asgn-14', 'item-1-3-1', 'pers-14', 'team-3-1-1', 180, 100, 'Säkerhetsexpert'],
+    ['asgn-15', 'item-1-3-2', 'pers-13', 'team-3-1-1', 160, 100, 'Säkerhetschef'],
+    ['asgn-16', 'item-1-3-3', 'pers-1', 'team-1-1-1', 40, 50, 'Produktchef'],
 
-    ['asgn-17', 'item-1-4-1', 'pers-3', 'team-1-1-1', 200, 80, 'Chief Architect'],
-    ['asgn-18', 'item-1-4-1', 'pers-9', 'team-2-1-1', 180, 80, 'Cloud Operations Lead'],
-    ['asgn-19', 'item-1-4-2', 'pers-4', 'team-1-1-1', 180, 80, 'Senior Mobile Engineer'],
-    ['asgn-20', 'item-1-4-3', 'pers-1', 'team-1-1-1', 40, 100, 'Executive Sign-Off'],
+    ['asgn-17', 'item-1-4-1', 'pers-3', 'team-1-1-1', 200, 80, 'Arkitekt'],
+    ['asgn-18', 'item-1-4-1', 'pers-9', 'team-2-1-1', 180, 80, 'Molnarkitekt'],
+    ['asgn-19', 'item-1-4-2', 'pers-4', 'team-1-1-1', 180, 80, 'Apputvecklare'],
+    ['asgn-20', 'item-1-4-3', 'pers-1', 'team-1-1-1', 40, 100, 'Produktchef'],
 
-    ['asgn-21', 'item-2-1-1', 'pers-11', 'team-2-2-1', 240, 100, 'Payments Solution Lead'],
-    ['asgn-22', 'item-2-1-1', 'pers-12', 'team-2-2-1', 240, 100, 'ISO 20022 Specialist'],
-    ['asgn-23', 'item-2-1-2', 'pers-11', 'team-2-2-1', 40, 50, 'Payments Solution Lead'],
-    ['asgn-24', 'item-2-2-1', 'pers-11', 'team-2-2-1', 320, 100, 'Lead Payments Engineer'],
-    ['asgn-25', 'item-2-2-1', 'pers-10', 'team-2-1-1', 200, 70, 'SRE / Performance Tuning'],
-    ['asgn-26', 'item-2-2-2', 'pers-12', 'team-2-2-1', 300, 100, 'Clearing Connector Specialist'],
-    ['asgn-27', 'item-2-3-1', 'pers-15', 'team-3-2-1', 180, 80, 'Compliance Auditor'],
-    ['asgn-28', 'item-2-3-2', 'pers-11', 'team-2-2-1', 40, 100, 'Settlement Launch Lead'],
+    ['asgn-21', 'item-2-1-1', 'pers-11', 'team-2-2-1', 240, 100, 'Betalningsansvarig'],
+    ['asgn-22', 'item-2-1-1', 'pers-12', 'team-2-2-1', 240, 100, 'Betalningsutvecklare'],
+    ['asgn-23', 'item-2-1-2', 'pers-11', 'team-2-2-1', 40, 50, 'Betalningsansvarig'],
+    ['asgn-24', 'item-2-2-1', 'pers-11', 'team-2-2-1', 320, 100, 'Betalningsansvarig'],
+    ['asgn-25', 'item-2-2-1', 'pers-10', 'team-2-1-1', 200, 70, 'Drifttekniker'],
+    ['asgn-26', 'item-2-2-2', 'pers-12', 'team-2-2-1', 300, 100, 'Betalningsutvecklare'],
+    ['asgn-27', 'item-2-3-1', 'pers-15', 'team-3-2-1', 180, 80, 'Regelansvarig'],
+    ['asgn-28', 'item-2-3-2', 'pers-11', 'team-2-2-1', 40, 100, 'Betalningsansvarig'],
 
-    ['asgn-29', 'item-3-1-1', 'pers-16', 'team-3-2-1', 280, 100, 'ML Engineer'],
-    ['asgn-30', 'item-3-1-2', 'pers-16', 'team-3-2-1', 260, 100, 'ML Engineer'],
-    ['asgn-31', 'item-3-1-2', 'pers-14', 'team-3-1-1', 160, 60, 'Security Advisor'],
-    ['asgn-32', 'item-3-2-1', 'pers-7', 'team-1-2-1', 200, 70, 'API Performance Engineer'],
-    ['asgn-33', 'item-3-2-1', 'pers-16', 'team-3-2-1', 240, 100, 'ML Engineer'],
-    ['asgn-34', 'item-3-2-2', 'pers-6', 'team-1-1-2', 200, 70, 'React Dashboard Engineer'],
-    ['asgn-35', 'item-3-2-2', 'pers-15', 'team-3-2-1', 160, 80, 'AML Policy Lead'],
-    ['asgn-36', 'item-3-3-1', 'pers-15', 'team-3-2-1', 220, 100, 'Regulatory Officer'],
+    ['asgn-29', 'item-3-1-1', 'pers-16', 'team-3-2-1', 280, 100, 'Dataanalytiker'],
+    ['asgn-30', 'item-3-1-2', 'pers-16', 'team-3-2-1', 260, 100, 'Dataanalytiker'],
+    ['asgn-31', 'item-3-1-2', 'pers-14', 'team-3-1-1', 160, 60, 'Säkerhetsexpert'],
+    ['asgn-32', 'item-3-2-1', 'pers-7', 'team-1-2-1', 200, 70, 'API-ansvarig'],
+    ['asgn-33', 'item-3-2-1', 'pers-16', 'team-3-2-1', 240, 100, 'Dataanalytiker'],
+    ['asgn-34', 'item-3-2-2', 'pers-6', 'team-1-1-2', 200, 70, 'Webbutvecklare'],
+    ['asgn-35', 'item-3-2-2', 'pers-15', 'team-3-2-1', 160, 80, 'Regelansvarig'],
+    ['asgn-36', 'item-3-3-1', 'pers-15', 'team-3-2-1', 220, 100, 'Regelansvarig'],
 
-    ['asgn-37', 'item-4-1-1', 'pers-9', 'team-2-1-1', 260, 100, 'Cloud Architect'],
-    ['asgn-38', 'item-4-1-1', 'pers-10', 'team-2-1-1', 260, 100, 'Kubernetes SRE'],
-    ['asgn-39', 'item-4-1-2', 'pers-13', 'team-3-1-1', 40, 50, 'Security Reviewer'],
-    ['asgn-40', 'item-4-2-1', 'pers-9', 'team-2-1-1', 240, 80, 'DBA / Cloud Infra'],
-    ['asgn-41', 'item-4-2-2', 'pers-10', 'team-2-1-1', 280, 100, 'GitOps Specialist'],
-    ['asgn-42', 'item-4-3-1', 'pers-3', 'team-1-1-1', 180, 60, 'Chief Architect'],
-    ['asgn-43', 'item-4-3-1', 'pers-8', 'team-1-2-1', 240, 90, 'Integration Specialist']
+    ['asgn-37', 'item-4-1-1', 'pers-9', 'team-2-1-1', 260, 100, 'Molnarkitekt'],
+    ['asgn-38', 'item-4-1-1', 'pers-10', 'team-2-1-1', 260, 100, 'Drifttekniker'],
+    ['asgn-39', 'item-4-1-2', 'pers-13', 'team-3-1-1', 40, 50, 'Säkerhetschef'],
+    ['asgn-40', 'item-4-2-1', 'pers-9', 'team-2-1-1', 240, 80, 'Molnarkitekt'],
+    ['asgn-41', 'item-4-2-2', 'pers-10', 'team-2-1-1', 280, 100, 'Drifttekniker'],
+    ['asgn-42', 'item-4-3-1', 'pers-3', 'team-1-1-1', 180, 60, 'Arkitekt'],
+    ['asgn-43', 'item-4-3-1', 'pers-8', 'team-1-2-1', 240, 90, 'Integrationsutvecklare']
   ];
   assignmentsData.forEach((row) => insertAssignment.run(...row));
 
@@ -313,11 +313,11 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const risksData = [
-    ['risk-1', 'proj-1', 'Biometrisk leverantörsberoende', 'En enda leverantör för FIDO2-enclave-attestering; bytkostnad är hög.', 'MEDIUM', 'HIGH', 'OPEN', 'pers-3'],
-    ['risk-2', 'proj-2', 'Försenad clearinghusanslutning', 'FedNow testmiljö tillgänglig först i juni; integrationsfönstret blir kort.', 'HIGH', 'HIGH', 'OPEN', 'pers-11'],
-    ['risk-3', 'proj-3', 'Modellprecision under mål', 'Anomalimodellens precision under 92 % mot regulatoriskt mål.', 'HIGH', 'HIGH', 'OPEN', 'pers-14'],
-    ['risk-4', 'proj-3', 'Utökad backtest-scope vid audit', 'Tredjepartsvalidering kan kräva ytterligare backtestkörningar.', 'MEDIUM', 'MEDIUM', 'CLOSED', 'pers-15'],
-    ['risk-5', 'proj-4', 'Legacy-batchcutover-risk', 'Mainframebatchjobb kan ha dolda beroenden.', 'MEDIUM', 'HIGH', 'OPEN', 'pers-9']
+    ['risk-1', 'proj-1', 'Beroende av en enda leverantör', 'Inloggningslösningen kommer från en leverantör; byte blir dyrt.', 'MEDIUM', 'HIGH', 'OPEN', 'pers-3'],
+    ['risk-2', 'proj-2', 'Sen tillgång till testmiljö', 'Testmiljön hos clearinghuset blir klar först i juni; kort tid för test.', 'HIGH', 'HIGH', 'OPEN', 'pers-11'],
+    ['risk-3', 'proj-3', 'Modellen träffar för dåligt', 'Analysmodellen hittar färre bedrägerier än målet (92 %).', 'HIGH', 'HIGH', 'OPEN', 'pers-14'],
+    ['risk-4', 'proj-3', 'Granskningen kan växa', 'Extern granskare kan kräva fler tester.', 'MEDIUM', 'MEDIUM', 'CLOSED', 'pers-15'],
+    ['risk-5', 'proj-4', 'Dolda beroenden i gamla system', 'Gamla system kan ha kopplingar som ingen känner till.', 'MEDIUM', 'HIGH', 'OPEN', 'pers-9']
   ];
   risksData.forEach((row) => insertRisk.run(...row));
 
@@ -327,9 +327,9 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const issuesData = [
-    ['issue-1', 'proj-3', 'SAR-dashboard kraschar vid stora fallmängder', 'Minnesläcka vid granskning av mer än 10 000 fall.', 'HIGH', 'OPEN', 'pers-15', null],
-    ['issue-2', 'proj-2', 'SEPA-anslutningen tappar meddelanden under belastning', '0,4 % paketförlust i stress-test.', 'HIGH', 'OPEN', 'pers-12', null],
-    ['issue-3', 'proj-1', 'Design-tokenkonflikter i portal v2', 'Två designsystem samexisterade i webportalen.', 'MEDIUM', 'CLOSED', 'pers-5', d(6, 15)]
+    ['issue-1', 'proj-3', 'Granskningsverktyget kraschar', 'Verktyget kraschar när fler än 10 000 ärenden visas.', 'HIGH', 'OPEN', 'pers-15', null],
+    ['issue-2', 'proj-2', 'Betalningar tappas vid hög belastning', '0,4 % av meddelandena försvinner i belastningstest.', 'HIGH', 'OPEN', 'pers-12', null],
+    ['issue-3', 'proj-1', 'Två olika designsystem i portalen', 'Gamla och nya komponenter krockade i webbportalen.', 'MEDIUM', 'CLOSED', 'pers-5', d(6, 15)]
   ];
   issuesData.forEach((row) => insertIssue.run(...row));
 
@@ -341,8 +341,8 @@ export function seedDatabase(db = getDatabase()) {
 
   const ym = (m) => `${CURRENT_YEAR}-${String(m).padStart(2, '0')}`;
   peopleData.forEach(([pId]) => {
-    insertCapacity.run(`cap-${pId}-${ym(8)}`,  pId, ym(8),  140, 'Summer bank holiday & PTO allowance');
-    insertCapacity.run(`cap-${pId}-${ym(12)}`, pId, ym(12), 120, 'Year-end holiday shutdown');
+    insertCapacity.run(`cap-${pId}-${ym(8)}`,  pId, ym(8),  140, 'Semester i augusti');
+    insertCapacity.run(`cap-${pId}-${ym(12)}`, pId, ym(12), 120, 'Jul- och nyårsledighet');
   });
 
   // 12. Decision Log — seed with sample strategic decisions
@@ -352,16 +352,16 @@ export function seedDatabase(db = getDatabase()) {
   `);
 
   const decisionsData = [
-    ['dec-1', 'Adopt Flutter for cross-platform mobile', 'proj-1', d(1, 22), 'pers-1', 'Approved Flutter as the unified mobile framework to reduce dual-platform maintenance costs by 40%.', 'POSITIVE'],
-    ['dec-2', 'Accelerate ISO 20022 migration timeline', 'proj-2', d(2, 10), 'pers-11', 'Board approved moving the FedNow launch target from Q4 to Q3 to capture early-mover advantage.', 'POSITIVE'],
-    ['dec-3', 'Escalate AML model accuracy concerns', 'proj-3', d(4, 5), 'pers-14', 'Model precision below 92% threshold. Additional training data and feature engineering sprint approved.', 'NEGATIVE'],
-    ['dec-4', 'Select AWS as primary cloud provider', 'proj-4', d(1, 15), 'pers-9', 'AWS chosen over Azure for primary region due to superior FinOps tooling and existing enterprise agreement.', 'POSITIVE'],
-    ['dec-5', 'Defer APAC rollout to next fiscal year', 'proj-1', d(5, 20), 'pers-1', 'APAC regulatory review requires additional 3 months. Deferred to next FY Q1 to maintain quality bar.', 'NEUTRAL']
+    ['dec-1', 'Samma kod för iOS och Android', 'proj-1', d(1, 22), 'pers-1', 'Mobilappen byggs med ett gemensamt ramverk för att halvera underhållet.', 'POSITIVE'],
+    ['dec-2', 'Tidigarelägga lanseringen av betalsystemet', 'proj-2', d(2, 10), 'pers-11', 'Styrgruppen beslutade att flytta lanseringen från Q4 till Q3.', 'POSITIVE'],
+    ['dec-3', 'Extra insats för analysmodellen', 'proj-3', d(4, 5), 'pers-14', 'Modellen når inte målet. En extra sprint med mer träningsdata godkändes.', 'NEGATIVE'],
+    ['dec-4', 'Välja molnleverantör', 'proj-4', d(1, 15), 'pers-9', 'En leverantör valdes som primär molnmiljö tack vare bättre kostnadsuppföljning.', 'POSITIVE'],
+    ['dec-5', 'Skjuta upp lansering steg 2', 'proj-1', d(5, 20), 'pers-1', 'Steg 2 flyttas tre månader för att hålla kvaliteten.', 'NEUTRAL']
   ];
   decisionsData.forEach((row) => insertDecision.run(...row));
 
   // Log initial change
-  logChange(db, 'SYSTEM', 'ALL', 'RESET', 'Database restored to initial enterprise demo state.');
+  logChange(db, 'SYSTEM', 'ALL', 'RESET', 'Demodata återställd till ursprungligt läge.');
 
   return { success: true, message: 'Database successfully seeded.' };
 }

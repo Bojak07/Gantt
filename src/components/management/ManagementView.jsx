@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
+import { depTypeLabel } from '../../utils/formatters.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { api } from '../../services/api.js';
 import { formatShortDate, CURRENT_YEAR } from '../../utils/dateUtils.js';
@@ -377,7 +378,7 @@ export default function ManagementView() {
                   <span className={`dep-squad-tag ${d.crossTeam ? 'cross' : 'same'}`}>
                     {d.crossTeam ? 'Mellan team' : 'Inom team'}
                   </span>
-                  <span className="dep-type-tag">{d.type}</span>
+                  <span className="dep-type-tag" title={`Beroendetyp: ${d.type}`}>{depTypeLabel(d.type)}</span>
                 </div>
               ))
             )}

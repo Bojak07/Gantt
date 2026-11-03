@@ -23,7 +23,7 @@ const normalizeStatus = (status) => {
 };
 
 export default function WorkItemModal({ isOpen, onClose, initialItem = null, defaultPhaseId = null }) {
-  const { projectsData, hierarchyData, refreshAll, addToast } = useApp();
+  const { projectsData, hierarchyData, selectedProjectId, refreshAll, addToast } = useApp();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [phaseId, setPhaseId] = useState(defaultPhaseId || '');
@@ -63,7 +63,8 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
     } else {
       setName('');
       setDescription('');
-      setPhaseId(defaultPhaseId || projectsData.flatPhases[0]?.id || '');
+      const selectedProject = projectsData.projects.find((p) => p.id === selectedProjectId);
+      setPhaseId(defaultPhaseId || selectedProject?.phases?.[0]?.id || projectsData.flatPhases[0]?.id || '');
       setStartDate(nextMonthStart());
       setEndDate(lastDayOf(nextMonthStart()));
       setProgress(0);
@@ -75,7 +76,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
       setAllocatedHours(80);
       setDependencies([]);
     }
-  }, [initialItem, defaultPhaseId, projectsData.flatPhases, isOpen]);
+  }, [initialItem, defaultPhaseId, projectsData.flatPhases, projectsData.projects, selectedProjectId, isOpen]);
 
   if (!isOpen) return null;
 
@@ -189,7 +190,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
               <input
                 type="text"
                 className="form-input"
-                placeholder="t.ex. Bygg av mobilapp v4"
+                placeholder="t.ex. 2.4 Bygga inloggningssida"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 required
@@ -204,10 +205,14 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
                 onChange={(e) => setPhaseId(e.target.value)}
                 required
               >
-                {projectsData.flatPhases.map((ph) => (
-                  <option key={ph.id} value={ph.id}>
-                    {ph.name}
-                  </option>
+                {projectsData.projects.map((proj) => (
+                  <optgroup key={proj.id} label={proj.name}>
+                    {(proj.phases || []).map((ph) => (
+                      <option key={ph.id} value={ph.id}>
+                        {ph.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
             </div>
@@ -252,7 +257,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
               </div>
 
               <div className="form-group">
-                <label className="form-label">Progress ({progress}%)</label>
+                <label className="form-label">Hur mycket är klart? ({progress} %)</label>
                 <input
                   type="range"
                   min="0"
@@ -380,7 +385,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
               <textarea
                 className="form-textarea"
                 rows="3"
-                placeholder="Viktiga leveranser, mottagningskriterier och tekniska beroenden..."
+                placeholder="Vad ska göras och när räknas det som klart?"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
               ></textarea>
@@ -399,7 +404,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
             </button>
             <button type="submit" className="btn btn-primary" disabled={saving}>
               <i className="fa-solid fa-floppy-disk"></i>
-              <span>{saving ? 'Sparar...' : initialItem?.id ? 'Spara ändringar' : 'Skapa aktivitet'}</span>
+              <span>{saving ? 'Sparar…' : initialItem?.id ? 'Spara ändringar' : 'Skapa aktivitet'}</span>
             </button>
           </div>
         </form>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { depTypeLabel } from '../../utils/formatters.js';
 import { api } from '../../services/api.js';
 import { useApp } from '../../context/AppContext.jsx';
 
@@ -69,7 +70,7 @@ export default function DependencyModal({ isOpen, onClose }) {
         <div className="modal-header">
           <h3 className="modal-title">
             <i className="fa-solid fa-arrow-right-long" style={{ marginRight: '8px', color: 'var(--primary)' }}></i>
-            Aktivitetsberoenden
+            Beroenden mellan aktiviteter
           </h3>
           <button className="btn-icon" onClick={onClose} type="button">
             <i className="fa-solid fa-xmark"></i>
@@ -111,7 +112,7 @@ export default function DependencyModal({ isOpen, onClose }) {
                 ))}
               </select>
               <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Beroendet är en enkel FS-länk (finish → start).
+                Den efterföljande aktiviteten kan börja först när den föregående är klar.
               </p>
             </div>
 
@@ -137,7 +138,7 @@ export default function DependencyModal({ isOpen, onClose }) {
                     >
                       <i className="fa-solid fa-arrow-right-long" style={{ color: 'var(--primary)' }}></i>
                       <span style={{ flex: 1 }}>{itemLabel(dep.predecessor_id)} → {itemLabel(dep.successor_id)}</span>
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>{dep.type}</span>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: 600 }}>{depTypeLabel(dep.type)}</span>
                       <button type="button" className="btn-icon" title="Ta bort beroende" onClick={() => handleDelete(dep)}>
                         <i className="fa-solid fa-trash-can"></i>
                       </button>

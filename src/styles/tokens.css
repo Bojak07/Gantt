@@ -1,34 +1,48 @@
 :root {
-  /* Core Light Theme (Default — Monday.com-inspired: crisp whites, slate borders, vibrant chips) */
-  --bg-primary: #f7f8f9;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #f2f4f5;
-  --bg-surface: #ffffff;
-  --bg-surface-hover: #f2f4f5;
-  --bg-card: rgba(255, 255, 255, 0.95);
-  --bg-overlay: rgba(15, 23, 42, 0.5);
+  /* ===== ZupaViz-palett (källa) ===== */
+  --bg-main: #f8f6f0;
+  --bg-alt: #eee8dc;
+  --bg-card: #ffffff;
+  --bg-glass: rgba(248, 246, 240, 0.82);
+  --text-main: #181c19;
+  --text-muted: #56615a;
+  --border-color: #ded8cb;
+  --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.02);
+  --btn-text: #ffffff;
+  --bg-footer: #24122b;
+  --accent-main: #421a4f;
+  --accent-hover: #5e2770;
+  --accent-light: #f1e4f5;
+  --accent-pop: #c084fc;
 
-  --border-color: #e2e8f0;
-  --border-color-light: #cbd5e1;
-  --border-subtle: rgba(0, 0, 0, 0.06);
+  /* ===== Appens tokens, mappade på paletten ===== */
+  --bg-primary: var(--bg-main);
+  --bg-secondary: var(--bg-card);
+  --bg-tertiary: var(--bg-alt);
+  --bg-surface: var(--bg-card);
+  --bg-surface-hover: #f3efe6;
+  --bg-overlay: rgba(36, 18, 43, 0.45);
 
-  /* Typography */
-  --text-primary: #191b24;
-  --text-secondary: #4b5563;
-  --text-muted: #8a919e;
-  --text-inverse: #ffffff;
+  --border-color-light: #cbc3b3;
+  --border-subtle: rgba(24, 28, 25, 0.06);
 
-  /* Brand Accents */
-  --primary: #0073e5;
-  --primary-hover: #005fc2;
-  --primary-light: rgba(0, 115, 229, 0.12);
-  --primary-glow: rgba(0, 115, 229, 0.3);
-  --brand-accent: #005fc2;
-  --brand-title-gradient: linear-gradient(90deg, #005fc2 0%, #7c3aed 100%);
+  /* Typografi */
+  --text-primary: var(--text-main);
+  --text-secondary: #56615a;
+  /* --text-muted (ovan) används för hjälptexter */
+  --text-inverse: var(--btn-text);
+
+  /* Accent */
+  --primary: var(--accent-main);
+  --primary-hover: var(--accent-hover);
+  --primary-light: var(--accent-light);
+  --primary-glow: rgba(66, 26, 79, 0.22);
+  --brand-accent: var(--accent-hover);
+  --brand-title-gradient: linear-gradient(90deg, var(--accent-main) 0%, var(--accent-hover) 100%);
 
   /* Banner */
-  --banner-bg: linear-gradient(135deg, #ffffff 0%, #f2f4f5 100%);
-  --banner-border: #e2e8f0;
+  --banner-bg: var(--bg-card);
+  --banner-border: var(--border-color);
 
   /* Status Colors */
   --status-on-track: #00875a;
@@ -37,8 +51,8 @@
   --status-at-risk-bg: rgba(242, 153, 74, 0.16);
   --status-delayed: #e0344a;
   --status-delayed-bg: rgba(224, 52, 74, 0.12);
-  --status-completed: #0b5ccc;
-  --status-completed-bg: rgba(11, 92, 204, 0.12);
+  --status-completed: var(--accent-hover);
+  --status-completed-bg: var(--accent-light);
   --status-not-started: #6d7486;
   --status-not-started-bg: rgba(109, 116, 134, 0.14);
 
@@ -57,7 +71,7 @@
   --util-high-bg: rgba(217, 119, 6, 0.14);
   --util-optimal: #10b981;
   --util-optimal-bg: rgba(16, 185, 129, 0.12);
-  /* Legacy 4-state badge (main.css .badge-underbooked — unused by components, kept for safety) */
+  /* Blå badge (används av .badge-underbooked) */
   --util-underbooked: #0284c7;
   --util-underbooked-bg: rgba(2, 132, 199, 0.12);
 
@@ -66,15 +80,15 @@
   --color-domain-bg: rgba(124, 58, 237, 0.12);
   --color-tribe: #0e7490;
   --color-tribe-bg: rgba(14, 116, 144, 0.12);
-  --color-team: #0073e5;
-  --color-team-bg: rgba(0, 115, 229, 0.12);
+  --color-team: var(--accent-hover);
+  --color-team-bg: var(--accent-light);
   --color-person: #db2777;
   --color-person-bg: rgba(219, 39, 119, 0.12);
 
   /* Planning Hierarchy Levels */
-  --color-project: #0073e5;
-  --color-phase: #7c3aed;
-  --color-workitem: #0ea5e9;
+  --color-project: var(--accent-main);
+  --color-phase: #9d5bb8;
+  --color-workitem: #7a8a80;
   --color-milestone: #f59e0b;
 
   /* Dimensions & Spacing */
@@ -91,96 +105,6 @@
 
   /* Shadows (light) */
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
-  --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.12);
-}
-
-[data-theme="dark"] {
-  /* Dark Theme (Executive Slate — original palette, ported from the pre-realignment :root) */
-  --bg-primary: #0b0f19;
-  --bg-secondary: #111827;
-  --bg-tertiary: #1e293b;
-  --bg-surface: #151d30;
-  --bg-surface-hover: #1c2640;
-  --bg-card: rgba(21, 29, 48, 0.75);
-  --bg-overlay: rgba(11, 15, 25, 0.85);
-
-  --border-color: #1e293b;
-  --border-color-light: #334155;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-
-  /* Typography */
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --text-inverse: #0b0f19;
-
-  /* Brand Accents */
-  --primary: #3b82f6;
-  --primary-hover: #2563eb;
-  --primary-light: rgba(59, 130, 246, 0.15);
-  --primary-glow: rgba(59, 130, 246, 0.35);
-  --brand-accent: #60a5fa;
-  --brand-title-gradient: linear-gradient(90deg, #60a5fa 0%, #c084fc 100%);
-
-  /* Banner */
-  --banner-bg: linear-gradient(135deg, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.95) 100%);
-  --banner-border: #334155;
-
-  /* Status Colors */
-  --status-on-track: #10b981;
-  --status-on-track-bg: rgba(16, 185, 129, 0.15);
-  --status-at-risk: #f59e0b;
-  --status-at-risk-bg: rgba(245, 158, 11, 0.15);
-  --status-delayed: #ef4444;
-  --status-delayed-bg: rgba(239, 68, 68, 0.15);
-  --status-completed: #818cf8;
-  --status-completed-bg: rgba(99, 102, 241, 0.15);
-  --status-not-started: #94a3b8;
-  --status-not-started-bg: rgba(148, 163, 184, 0.15);
-
-  /* Utilization Colors (R/G/Y) */
-  --util-overbooked: #f43f5e;
-  --util-overbooked-bg: rgba(244, 63, 94, 0.18);
-  --util-high: #f59e0b;
-  --util-high-bg: rgba(245, 158, 11, 0.15);
-  --util-optimal: #10b981;
-  --util-optimal-bg: rgba(16, 185, 129, 0.18);
-  /* Legacy 4-state badge */
-  --util-underbooked: #38bdf8;
-  --util-underbooked-bg: rgba(56, 189, 248, 0.15);
-
-  /* Resource Hierarchy Levels */
-  --color-domain: #a78bfa;
-  --color-domain-bg: rgba(139, 92, 246, 0.18);
-  --color-tribe: #22d3ee;
-  --color-tribe-bg: rgba(6, 182, 212, 0.18);
-  --color-team: #60a5fa;
-  --color-team-bg: rgba(59, 130, 246, 0.18);
-  --color-person: #f472b6;
-  --color-person-bg: rgba(236, 72, 153, 0.18);
-
-  /* Planning Hierarchy Levels */
-  --color-project: #3b82f6;
-  --color-phase: #8b5cf6;
-  --color-workitem: #0ea5e9;
-  --color-milestone: #f59e0b;
-
-  /* Dimensions & Spacing */
-  --header-height: 64px;
-  --row-height: 46px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-full: 9999px;
-
-  /* Typography */
-  --font-main: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
-
-  /* Shadows (dark) */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.35), 0 2px 4px -1px rgba(0, 0, 0, 0.25);
-  --shadow-lg: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
-  --shadow-glow: 0 0 20px rgba(59, 130, 246, 0.25);
+  --shadow-md: var(--shadow-elevated);
+  --shadow-lg: 0 18px 40px rgba(36, 18, 43, 0.14);
 }

@@ -4,7 +4,7 @@ import { api } from '../services/api.js';
 const AppContext = createContext();
 
 export function AppProvider({ children }) {
-  const [currentView, setCurrentView] = useState('plan'); // default to detailed Gantt plan
+  const [currentView, setCurrentView] = useState('portfolio'); // start i portföljen (toppnivå)
   const [selectedProjectId, setSelectedProjectId] = useState(null); // valt projekt (per-projektvyer)
   const [projectsData, setProjectsData] = useState({ projects: [], flatPhases: [], flatWorkItems: [], dependencies: [] });
   const [hierarchyData, setHierarchyData] = useState({ tree: [], domains: [], tribes: [], teams: [], people: [] });
@@ -43,7 +43,7 @@ export function AppProvider({ children }) {
     } catch (err) {
       console.error('Failed to load application data:', err);
       setError(err.message);
-      addToast(`Error loading data: ${err.message}`, 'error');
+      addToast(`Kunde inte hämta data: ${err.message}`, 'error');
     } finally {
       setLoading(false);
     }
@@ -53,10 +53,10 @@ export function AppProvider({ children }) {
     try {
       setLoading(true);
       await api.resetDemoData();
-      addToast('Demo database restored to initial clean enterprise state!', 'success');
+      addToast('Demodatan är återställd.', 'success');
       await refreshAll();
     } catch (err) {
-      addToast(`Failed to reset demo data: ${err.message}`, 'error');
+      addToast(`Kunde inte återställa demodata: ${err.message}`, 'error');
       setLoading(false);
     }
   }, [addToast, refreshAll]);

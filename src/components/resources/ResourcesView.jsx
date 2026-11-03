@@ -359,7 +359,7 @@ export default function ResourcesView() {
         <div>
           <h2 className="resource-page-title">Resurser &amp; kapacitet</h2>
           <span className="resource-page-subtitle">
-            Domain → Tribe → Team → Resurs · dagbaserad månadskapacitet för {year} — (timmar/vecka ÷ 5) × arbetsdagar
+            Vem som jobbar med vad och hur belastade alla är under {year}. Organisation: Domän → Tribe → Team → Person.
           </span>
         </div>
         <div className="resource-add-actions">
@@ -443,7 +443,7 @@ export default function ResourcesView() {
         </div>
 
         <div className="filter-group">
-          <span className="filter-label">Domain:</span>
+          <span className="filter-label">Domän</span>
           <select
             className="filter-select"
             value={selectedDomain}
@@ -463,7 +463,7 @@ export default function ResourcesView() {
         </div>
 
         <div className="filter-group">
-          <span className="filter-label">Tribe:</span>
+          <span className="filter-label">Tribe</span>
           <select
             className="filter-select"
             value={selectedTribe}
@@ -482,7 +482,7 @@ export default function ResourcesView() {
         </div>
 
         <div className="filter-group">
-          <span className="filter-label">Team:</span>
+          <span className="filter-label">Team</span>
           <select
             className="filter-select"
             value={selectedTeam}
@@ -562,7 +562,7 @@ export default function ResourcesView() {
                 className="working-days-chip"
                 title={`${mc.label} ${year}: ${mc.workingDays} arbetsdagar · ${mc.baseline40.toFixed(1)} h vid 40 h/vecka`}
               >
-                <strong>{mc.label}</strong> {mc.workingDays} ad · {mc.baseline40.toFixed(1)} h
+                <strong>{mc.label}</strong> {mc.workingDays} dagar · {Math.round(mc.baseline40)} h
               </span>
             ))}
           </div>
@@ -618,7 +618,7 @@ export default function ResourcesView() {
                               </span>
                             </div>
                             <span className="weekly-hours-chip" title="Standard veckotimmar — fördelade per arbetsdag">
-                              {weeklyHours} h/wk
+                              {weeklyHours} h/v
                             </span>
                             <div className="row-actions">
                               <button
@@ -896,7 +896,7 @@ export default function ResourcesView() {
                   <div className="chart-month-label">
                     <span>{MONTH_NAMES[idx]} {year}</span>
                     <span className="chart-month-sub">
-                      {getWorkingDaysInMonth(yy, mm)} ad · {pData.capacity}h kapacitet
+                      {getWorkingDaysInMonth(yy, mm)} arbetsdagar · {pData.capacity} h kapacitet
                     </span>
                   </div>
                   <div className="chart-bars-wrapper">

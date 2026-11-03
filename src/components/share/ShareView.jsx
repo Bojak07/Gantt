@@ -121,7 +121,7 @@ export default function ShareView() {
               <th>Aktivitet</th>
               <th>Start</th>
               <th>Slut</th>
-              <th>Progress</th>
+              <th>Klart</th>
               <th>Ansvarig</th>
               <th>Team</th>
               <th>Status</th>

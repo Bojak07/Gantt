@@ -3,11 +3,7 @@
  */
 
 export function formatCurrency(amount) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0
-  }).format(amount || 0);
+  return `${Math.round(amount || 0).toLocaleString('sv-SE')} kr`;
 }
 
 export function formatPercent(value) {
@@ -16,4 +12,16 @@ export function formatPercent(value) {
 
 export function formatHours(hours) {
   return `${Math.round(hours || 0)}h`;
+}
+
+/** Läsbar text för beroendetyp (FS/SS/FF/SF). */
+export const DEP_TYPE_LABELS = {
+  FS: 'Väntar på slut',
+  SS: 'Startar samtidigt',
+  FF: 'Slutar samtidigt',
+  SF: 'Start före slut'
+};
+
+export function depTypeLabel(type) {
+  return DEP_TYPE_LABELS[type] || type || '';
 }

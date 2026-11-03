@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { depTypeLabel } from '../../utils/formatters.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { api } from '../../services/api.js';
-import { MONTH_NAMES, QUARTERS, calculateBarCoordinates, formatShortDate, CURRENT_YEAR } from '../../utils/dateUtils.js';
+import { MONTH_NAMES, QUARTERS, calculateBarCoordinates, formatShortDate, describeNextMilestone, CURRENT_YEAR } from '../../utils/dateUtils.js';
 
 const SECTIONS = [
   { id: 'oversikt', label: 'Översikt', icon: 'fa-circle-info' },
@@ -206,7 +207,7 @@ export default function PresentationView() {
               </div>
               <div className="presentation-kpi-item">
                 <span className="presentation-kpi-num">{avgProgress}%</span>
-                <span className="presentation-kpi-label">Genomsnittlig progress</span>
+                <span className="presentation-kpi-label">Klart i snitt</span>
               </div>
               <div className="presentation-kpi-item">
                 <span className="presentation-kpi-num" style={{ color: 'var(--status-green)' }}>{statusCounts.GREEN}</span>
@@ -236,8 +237,8 @@ export default function PresentationView() {
               <div className="presentation-fact">
                 <span className="presentation-fact-label">Nästa milstolpe</span>
                 <span className="presentation-fact-value">
-                  {scopedProjects[0].nextMilestone
-                    ? `${scopedProjects[0].nextMilestone.name} (${formatShortDate(scopedProjects[0].nextMilestone.date)})`
+                  {scopedProjects[0].nextMilestone && describeNextMilestone(scopedProjects[0].nextMilestone, '') 
+                    ? describeNextMilestone(scopedProjects[0].nextMilestone)
                     : 'Inga kommande milstolpar'}
                 </span>
               </div>
@@ -260,7 +261,7 @@ export default function PresentationView() {
                   <th>Projekt</th>
                   <th>Status</th>
                   <th>Fas</th>
-                  <th>Progress</th>
+                  <th>Klart</th>
                   <th>Budget</th>
                   <th>Nästa milstolpe</th>
                 </tr>
@@ -275,7 +276,7 @@ export default function PresentationView() {
                     <td>{p.phase || '–'}</td>
                     <td>{p.progress ?? p.computedProgress ?? 0}%</td>
                     <td>{(Number(p.totalBudget) || Number(p.budget) || 0).toLocaleString('sv-SE')} kr</td>
-                    <td>{p.nextMilestone ? `${p.nextMilestone.name} (${formatShortDate(p.nextMilestone.date)})` : '–'}</td>
+                    <td>{describeNextMilestone(p.nextMilestone, '–')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -335,9 +336,9 @@ export default function PresentationView() {
                             left: `${projCoords.leftPct}%`,
                             width: `${projCoords.widthPct}%`,
                             height: '18px',
-                            background: 'linear-gradient(90deg, #3b82f6, #60a5fa)',
+                            background: 'linear-gradient(90deg, var(--accent-main), var(--accent-hover))',
                             borderRadius: '5px',
-                            boxShadow: '0 2px 8px rgba(59, 130, 246, 0.4)',
+                            boxShadow: '0 2px 8px rgba(66, 26, 79, 0.3)',
                             display: 'flex',
                             alignItems: 'center',
                             padding: '0 8px',
@@ -367,7 +368,7 @@ export default function PresentationView() {
                                   left: `${phCoords.leftPct}%`,
                                   width: `${phCoords.widthPct}%`,
                                   height: '10px',
-                                  background: '#8b5cf6',
+                                  background: 'var(--accent-pop)',
                                   borderRadius: '3px'
                                 }}
                               ></div>
@@ -504,7 +505,7 @@ export default function PresentationView() {
                 {dependencies.map((d) => (
                   <li key={d.id}>
                     {d.predName} <i className="fa-solid fa-arrow-right-long" style={{ margin: '0 4px', opacity: 0.6 }}></i> {d.succName}
-                    <span className="presentation-muted"> ({d.type})</span>
+                    <span className="presentation-muted"> ({depTypeLabel(d.type)})</span>
                   </li>
                 ))}
                 {dependencies.length === 0 && <li className="presentation-muted">Inga beroenden registrerade.</li>}
