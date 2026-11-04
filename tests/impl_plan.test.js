@@ -1,8 +1,9 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../server/index.js';
+import { authenticatedFetch as fetch } from './helpers.js';
 
-const BASE_URL = 'http://localhost:3001/api';
+let BASE_URL;
 const PORT = 3001;
 let httpServer = null;
 
@@ -16,11 +17,11 @@ async function healthUp() {
 }
 
 before(async () => {
-  if (await healthUp()) return;
   await new Promise((resolve, reject) => {
-    httpServer = app.listen(PORT, resolve);
+    httpServer = app.listen(0, '127.0.0.1', resolve);
     httpServer.once('error', reject);
   });
+  BASE_URL = `http://127.0.0.1:${httpServer.address().port}/api`;
 }, { timeout: 15000 });
 
 after(() => {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
+import AccountPanel, { ROLE_NAMES } from './AccountPanel.jsx';
 
 const NAV_ITEMS = [
   { id: 'portfolio', label: 'Portfölj', icon: 'fa-table-cells-large', hint: 'Alla projekt i översikt' },
@@ -18,8 +19,11 @@ export default function Header() {
     loading,
     projectsData,
     selectedProjectId,
-    setSelectedProjectId
+    setSelectedProjectId,
+    user,
+    canEdit
   } = useApp();
+  const [accountsOpen, setAccountsOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
 
   const handleReset = async () => {
@@ -77,6 +81,9 @@ export default function Header() {
             </select>
           </label>
         )}
+
+        <button className="btn btn-secondary" onClick={() => setAccountsOpen(true)} title={ROLE_NAMES[user?.role]}>{user?.name} · {ROLE_NAMES[user?.role]}</button>
+        {accountsOpen && <AccountPanel onClose={() => setAccountsOpen(false)} />}
 
         <button
           className="btn-icon"

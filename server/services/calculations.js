@@ -6,6 +6,10 @@
 /**
  * Returns number of working days (Mon–Fri) in a given year/month.
  */
+import { wallTime, instant, isDateOnly } from '../../shared/schedule.js';
+const calendarDay = value => `${wallTime(value).slice(0, 10)}T00:00:00Z`;
+const calendarEndDay = value => calendarDay(isDateOnly(value) ? value : new Date(Date.parse(value) - 1).toISOString());
+
 export function getWorkingDaysInMonth(year, month) {
   // month is 1-indexed (1 = Jan)
   const daysInMonth = new Date(year, month, 0).getDate();
@@ -31,8 +35,8 @@ export function getDynamicMonthlyCapacity(year, month, weeklyHours = 40) {
  */
 export function getInclusiveDays(startStr, endStr) {
   if (!startStr || !endStr) return 1;
-  const start = new Date(startStr + 'T00:00:00Z');
-  const end = new Date(endStr + 'T00:00:00Z');
+  const start = new Date(calendarDay(startStr));
+  const end = new Date(calendarEndDay(endStr));
   const diffTime = end.getTime() - start.getTime();
   if (isNaN(diffTime) || diffTime < 0) return 1;
   return Math.max(1, Math.round(diffTime / (1000 * 60 * 60 * 24)) + 1);
@@ -49,8 +53,8 @@ export function getMonthlyOverlapDays(taskStartStr, taskEndStr, yearMonthStr) {
   // Last day of month
   const monthEnd = new Date(Date.UTC(year, month, 0));
 
-  const taskStart = new Date(taskStartStr + 'T00:00:00Z');
-  const taskEnd = new Date(taskEndStr + 'T00:00:00Z');
+  const taskStart = new Date(calendarDay(taskStartStr));
+  const taskEnd = new Date(calendarEndDay(taskEndStr));
 
   const overlapStart = new Date(Math.max(taskStart.getTime(), monthStart.getTime()));
   const overlapEnd = new Date(Math.min(taskEnd.getTime(), monthEnd.getTime()));
@@ -102,8 +106,8 @@ export function calculateRollups(projects, phases, workItems) {
       const startDates = p.items.map((i) => i.start_date).filter(Boolean);
       const endDates = p.items.map((i) => i.end_date).filter(Boolean);
       
-      p.computedStartDate = startDates.length > 0 ? startDates.sort()[0] : p.start_date;
-      p.computedEndDate = endDates.length > 0 ? endDates.sort().reverse()[0] : p.end_date;
+      p.computedStartDate = startDates.length > 0 ? startDates.sort((a, b) => instant(a) - instant(b))[0] : p.start_date;
+      p.computedEndDate = endDates.length > 0 ? endDates.sort((a, b) => instant(b, true) - instant(a, true))[0] : p.end_date;
       
       const totalProgress = p.items.reduce((sum, i) => sum + (Number(i.progress) || 0), 0);
       p.computedProgress = Math.round(totalProgress / p.items.length);
@@ -138,8 +142,8 @@ export function calculateRollups(projects, phases, workItems) {
       const startDates = proj.phases.map((ph) => ph.computedStartDate).filter(Boolean);
       const endDates = proj.phases.map((ph) => ph.computedEndDate).filter(Boolean);
 
-      proj.computedStartDate = startDates.length > 0 ? startDates.sort()[0] : proj.start_date;
-      proj.computedEndDate = endDates.length > 0 ? endDates.sort().reverse()[0] : proj.end_date;
+      proj.computedStartDate = startDates.length > 0 ? startDates.sort((a, b) => instant(a) - instant(b))[0] : proj.start_date;
+      proj.computedEndDate = endDates.length > 0 ? endDates.sort((a, b) => instant(b, true) - instant(a, true))[0] : proj.end_date;
 
       const totalProgress = proj.phases.reduce((sum, ph) => sum + ph.computedProgress, 0);
       proj.computedProgress = Math.round(totalProgress / proj.phases.length);

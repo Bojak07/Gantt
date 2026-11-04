@@ -2,11 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.js';
 import '../../styles/tokens.css';
 import '../../styles/share.css';
+import { formatShortDate } from '../../utils/dateUtils.js';
 
 const STATUS_LABELS = { GREEN: 'Grön', YELLOW: 'Gul', RED: 'Röd' };
 
 function formatDate(iso) {
   if (!iso) return '–';
+  if (iso.includes('T')) return formatShortDate(iso);
   const d = new Date(String(iso).slice(0, 10));
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('sv-SE');
 }

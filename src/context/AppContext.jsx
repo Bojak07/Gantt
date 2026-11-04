@@ -4,7 +4,26 @@ import { api } from '../services/api.js';
 const AppContext = createContext();
 
 export function AppProvider({ children }) {
-  const [currentView, setCurrentView] = useState('portfolio'); // start i portföljen (toppnivå)
+  const [currentView, setCurrentView] = useState('portfolio'); // default to portfolio overview (ZupaViz design)
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [setupRequired, setSetupRequired] = useState(false);
+  const [preferences, setPreferences] = useState({});
+  const [preferencesReady, setPreferencesReady] = useState(false);
+
+  const loadSession = useCallback(async () => {
+    const session = await api.session();
+    setUser(session.user);
+    setSetupRequired(session.setupRequired);
+    setPreferencesReady(false);
+    setPreferences(session.user ? await api.getPreferences() : {});
+    setPreferencesReady(true);
+    setAuthReady(true);
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    setProjectsData(await api.getProjects());
+  }, []);
   const [selectedProjectId, setSelectedProjectId] = useState(null); // valt projekt (per-projektvyer)
   const [projectsData, setProjectsData] = useState({ projects: [], flatPhases: [], flatWorkItems: [], dependencies: [] });
   const [hierarchyData, setHierarchyData] = useState({ tree: [], domains: [], tribes: [], teams: [], people: [] });
@@ -41,9 +60,10 @@ export function AppProvider({ children }) {
       setAuditHistory(histRes);
       setDecisions(decRes);
     } catch (err) {
+      if (err.status === 401) { setUser(null); setPreferencesReady(false); }
       console.error('Failed to load application data:', err);
       setError(err.message);
-      addToast(`Kunde inte hämta data: ${err.message}`, 'error');
+      addToast(`Error loading data: ${err.message}`, 'error');
     } finally {
       setLoading(false);
     }
@@ -53,21 +73,25 @@ export function AppProvider({ children }) {
     try {
       setLoading(true);
       await api.resetDemoData();
-      addToast('Demodatan är återställd.', 'success');
+      addToast('Demo database restored to initial clean enterprise state!', 'success');
       await refreshAll();
     } catch (err) {
-      addToast(`Kunde inte återställa demodata: ${err.message}`, 'error');
+      addToast(`Failed to reset demo data: ${err.message}`, 'error');
       setLoading(false);
     }
   }, [addToast, refreshAll]);
 
   useEffect(() => {
-    refreshAll();
-  }, [refreshAll]);
+    if (window.location.pathname.startsWith('/share/')) return;
+    loadSession().catch(err => { setError(err.message); setAuthReady(true); });
+  }, [loadSession]);
+  useEffect(() => { if (user) refreshAll(); }, [user, refreshAll]);
 
   return (
     <AppContext.Provider
       value={{
+        user, authReady, setupRequired, loadSession, preferences, setPreferences, preferencesReady,
+        canEdit: user?.role === 'ADMIN' || user?.role === 'EDITOR', refreshProjects,
         currentView,
         setCurrentView,
         selectedProjectId,

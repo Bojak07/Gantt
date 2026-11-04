@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DB_PATH = path.join(__dirname, 'gantt_platform.db');
+const DB_PATH = process.env.GANTT_DB_PATH || path.join(__dirname, 'gantt_platform.db');
 const SCHEMA_PATH = path.join(__dirname, 'schema.sql');
 
 let dbInstance = null;

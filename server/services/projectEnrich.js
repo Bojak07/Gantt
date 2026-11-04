@@ -2,6 +2,7 @@
  * Fyljer ett projekt-objekt med avledda fält enligt API-kontraktet (HANDOFF.md):
  * phase, nextMilestone, totalBudget. Används av projects.js och share.js.
  */
+import { instant } from '../../shared/schedule.js';
 export function enrichProject(db, project) {
   const phases = db.prepare(
     'SELECT * FROM phases WHERE project_id = ? ORDER BY sort_order ASC, start_date ASC'
@@ -19,9 +20,9 @@ export function enrichProject(db, project) {
   const currentPhase = openPhases[openPhases.length - 1] || phases[phases.length - 1];
 
   // Nästa milstolpe = närmaste framtida, annars närmaste överhuvudtaget
-  const today = new Date().toISOString().slice(0, 10);
-  const milestones = items.filter((i) => i.is_milestone).sort((a, b) => a.start_date.localeCompare(b.start_date));
-  const futureMilestone = milestones.find((m) => m.start_date >= today) || null;
+  const now = Date.now();
+  const milestones = items.filter((i) => i.is_milestone).sort((a, b) => instant(a.start_date) - instant(b.start_date));
+  const futureMilestone = milestones.find((m) => instant(m.start_date, !m.start_date.includes('T')) >= now) || null;
   const nearestMilestone = milestones[0] || null;
 
   const budgetSum = items.reduce((sum, i) => sum + (Number(i.budget) || 0), 0);

@@ -4,7 +4,8 @@
  * and every function accepts an explicit `year` for year-by-year navigation.
  */
 
-export const CURRENT_YEAR = new Date().getFullYear();
+import { DAY, isDateOnly, timelineTime, wallTime } from '../../shared/schedule.js';
+export const CURRENT_YEAR = Number(wallTime(new Date().toISOString()).slice(0, 4));
 
 export const MONTH_NAMES = [
   'Jan', 'Feb', 'Mar', 'Apr', 'Maj', 'Jun',
@@ -38,6 +39,7 @@ export const YEAR_START_DATE = getYearStartUTC();
  * Parses YYYY-MM-DD to UTC Date object.
  */
 export function parseDateUTC(dateStr) {
+  if (dateStr?.includes('T')) return new Date(timelineTime(dateStr));
   if (!dateStr) return new Date();
   const [y, m, d] = dateStr.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d));
@@ -48,7 +50,7 @@ export function parseDateUTC(dateStr) {
  */
 export function getDaysBetweenUTC(startDate, endDate) {
   const diff = endDate.getTime() - startDate.getTime();
-  return Math.max(1, Math.round(diff / (1000 * 60 * 60 * 24)) + 1);
+  return Math.max(1, Math.floor(diff / (1000 * 60 * 60 * 24)) + 1);
 }
 
 /**
@@ -63,7 +65,17 @@ export const TOTAL_YEAR_DAYS = getTotalYearDays();
 /**
  * Returns date window and header ticks for a given zoom level, offset index, and year.
  */
-export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = CURRENT_YEAR) {
+export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = CURRENT_YEAR, anchorDate = wallTime(new Date().toISOString()).slice(0, 10)) {
+  if (zoomLevel === 'DAY' || zoomLevel === 'WEEK') {
+    const anchor = new Date(`${anchorDate}T00:00:00Z`);
+    if (zoomLevel === 'WEEK') anchor.setUTCDate(anchor.getUTCDate() - (anchor.getUTCDay() + 6) % 7);
+    const days = zoomLevel === 'DAY' ? 1 : 7;
+    const start = anchor.getTime() + offsetIndex * days * DAY;
+    const topHeader = Array.from({ length: days }, (_, i) => ({ name: new Intl.DateTimeFormat('sv-SE', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(start + i * DAY)), flex: 1 }));
+    const step = zoomLevel === 'DAY' ? 1 : 4;
+    const bottomHeader = Array.from({ length: days * 24 / step }, (_, i) => ({ name: `${String(i * step % 24).padStart(2, '0')}${zoomLevel === 'DAY' ? ':00' : ''}`, flex: 1 }));
+    return { startDate: new Date(start), endDate: new Date(start + days * DAY - 1), totalDays: days, topHeader, bottomHeader, label: days === 1 ? topHeader[0].name : `${topHeader[0].name} – ${topHeader[6].name}` };
+  }
   let startDate, endDate, topHeader = [], bottomHeader = [], label = '';
   const quarters = getQuarters(year);
 
@@ -98,11 +110,19 @@ export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = 
       endDate = new Date(Date.UTC(year, q.endMonth + 1, 0, 23, 59, 59));
       label = q.name;
 
-      topHeader = q.months.map((m) => ({ name: `${m} ${year}`, flex: 1 }));
-      bottomHeader = [];
-      for (let w = 1; w <= 13; w++) {
-        bottomHeader.push({ name: `v${w}`, flex: 1 });
+      topHeader = q.months.map((m, i) => ({ name: `${m} ${year}`, flex: new Date(Date.UTC(year, q.startMonth + i + 1, 0)).getUTCDate() }));
+      const qDays = Math.floor((endDate - startDate) / DAY) + 1;
+      const weekCells = [];
+      for (let day = 0; day < qDays; day++) {
+        const week = isoWeek(new Date(startDate.getTime() + day * DAY));
+        const last = weekCells[weekCells.length - 1];
+        if (last && last.week === week) {
+          last.flex += 1;
+        } else {
+          weekCells.push({ week, flex: 1 });
+        }
       }
+      bottomHeader = weekCells.map((c) => ({ name: c.flex >= 4 ? `v${c.week}` : '', flex: c.flex }));
       break;
     }
 
@@ -115,8 +135,8 @@ export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = 
       endDate = new Date(Date.UTC(year, endM + 1, 0, 23, 59, 59));
       label = hIdx === 0 ? `Jan–jun ${year}` : `Jul–dec ${year}`;
 
-      topHeader = (hIdx === 0 ? [quarters[0], quarters[1]] : [quarters[2], quarters[3]]).map((q) => ({ name: q.name, flex: 1 }));
-      bottomHeader = MONTH_NAMES.slice(startM, endM + 1).map((m) => ({ name: m, flex: 1 }));
+      topHeader = (hIdx === 0 ? [quarters[0], quarters[1]] : [quarters[2], quarters[3]]).map((q) => ({ name: q.name, flex: (Date.UTC(year, q.endMonth + 1, 1) - Date.UTC(year, q.startMonth, 1)) / DAY }));
+      bottomHeader = MONTH_NAMES.slice(startM, endM + 1).map((m, i) => ({ name: m, flex: new Date(Date.UTC(year, startM + i + 1, 0)).getUTCDate() }));
       break;
     }
 
@@ -127,8 +147,8 @@ export function getTimelineViewport(zoomLevel = 'YEAR', offsetIndex = 0, year = 
       endDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59));
       label = `Helår ${year}`;
 
-      topHeader = quarters.map((q) => ({ name: q.name, flex: 1 }));
-      bottomHeader = MONTH_NAMES.map((m) => ({ name: m, flex: 1 }));
+      topHeader = quarters.map((q) => ({ name: q.name, flex: (Date.UTC(year, q.endMonth + 1, 1) - Date.UTC(year, q.startMonth, 1)) / DAY }));
+      bottomHeader = MONTH_NAMES.map((m, i) => ({ name: m, flex: new Date(Date.UTC(year, i + 1, 0)).getUTCDate() }));
       break;
     }
   }
@@ -160,16 +180,16 @@ export function calculateFitCoordinates(startStr, endStr, viewportStartDate, tot
   const diffStartMs = taskStart.getTime() - vpStart.getTime();
   const startDayOffset = diffStartMs / (1000 * 60 * 60 * 24);
 
-  const durationDays = Math.max(1, getDaysBetweenUTC(taskStart, taskEnd));
+  const durationDays = Math.max(0, (taskEnd - taskStart) / DAY) + (isDateOnly(endStr) ? 1 : 0);
 
   const leftPct = (startDayOffset / totalViewportDays) * 100;
   const widthPct = (durationDays / totalViewportDays) * 100;
 
-  const isVisible = leftPct + widthPct > 0 && leftPct < 100;
+  const isVisible = (widthPct === 0 ? leftPct >= 0 : leftPct + widthPct > 0) && leftPct < 100;
 
   const clampedLeft = Math.max(0, Math.min(100, leftPct));
   const rightEdge = Math.min(100, leftPct + widthPct);
-  const clampedWidth = Math.max(0.6, rightEdge - clampedLeft);
+  const clampedWidth = Math.max(0, rightEdge - clampedLeft);
 
   return {
     leftPct: clampedLeft,
@@ -192,7 +212,11 @@ export function calculateBarCoordinates(startStr, endStr, year = CURRENT_YEAR) {
  */
 export function formatShortDate(dateStr) {
   if (!dateStr) return '';
-  const parts = String(dateStr).split('-');
+  if (dateStr.includes('T')) {
+    const wall = wallTime(dateStr);
+    return `${Number(wall.slice(8, 10))} ${MONTH_NAMES[Number(wall.slice(5, 7)) - 1]} ${wall.slice(11, 16)}`;
+  }
+  const parts = dateStr.split('-');
   if (parts.length < 3) return dateStr;
   const month = (MONTH_NAMES[parseInt(parts[1], 10) - 1] || '').toLowerCase();
   return `${parseInt(parts[2], 10)} ${month}`;
