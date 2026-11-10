@@ -49,7 +49,7 @@ UI: http://localhost:5173
 
 Första gången visar appen **Skapa administratörskonto**. Välj namn,
 användarnamn och ett valfritt, icke-tomt lösenord. Inga standardlösenord skapas.
-Klicka på ditt namn i sidhuvudet för att lägga till konton eller logga ut.
+Klicka på **Konto** i sidhuvudet för att lägga till konton eller logga ut.
 
 - **Administratör**: redigerar och skapar konton.
 - **Redigerare**: redigerar planeringen.
@@ -60,25 +60,24 @@ en HttpOnly/SameSite-cookie. Lösenord lagras med salt och scrypt. Vid HTTPS:
 sätt `COOKIE_SECURE=true`. Befintliga delningslänkar fungerar utan inloggning och
 är fortsatt skrivskyddade. Demoåterställning raderar inte konton eller filterval.
 
-### Gantt – kundfeedback, alternativ A
+### Planvyns filter och tidslinje
 
-**Projekt, Team, Tribe, Domain och Status** har utfällbara checkboxfilter.
-Varje grupp stöder **Välj alla**, **Rensa** och valfria kombinationer. Flera val
+Öppna **Filter** i Planvyn och klicka på **Projekt, Status, Domän, Tribe** eller **Team** för att visa kryssrutorna.
+Varje grupp stöder **Välj alla**, **Välj inga** och valfria kombinationer. Flera val
 i samma grupp betyder något av alternativen; grupperna kombineras med OCH.
 En helt tom grupp ger noll träffar. Utan organisationsfilter visas också
 aktiviteter som saknar tilldelning. Filter, kolumner och zoom sparas på kontot
 och återställs vid nästa inloggning. Alla projektval gäller både Gantt och tabell.
 
-Vyn har 30 px höga rader, statuspunkt och aktivitetsnamn som standard.
-**Kolumner** slår på datum, progress och ansvarig. Under **Fler val** finns
-nivåfilter, expandera/fäll ihop, faser, beroenden och kalenderexport
-(kalenderexport visas när exakt ett projekt är valt).
+Vyn har 30 px höga rader. Med **Kolumner** kan du visa eller dölja **Period**
+och **Ansvarig**. Status visas med gröna, gula och röda prickar.
+Fäll ut eller ihop grupper i tidslinjens verktygsrad.
+Kalenderexport visas när exakt ett projekt är valt.
 
 För administratörer och redigerare:
 
-- Dra stapeln i sidled för att flytta start och slut.
 - Dra vänster/höger kant för att ändra enbart start/slut.
-- Dra en milstolpe för att flytta dess tidpunkt.
+- Klicka på en aktivitet eller milstolpe för att ändra datum i formuläret.
 - Släpp för att spara direkt; **Esc** eller avbruten pekgest återställer förhandsvisningen.
 - Fel vid sparande visas och flytten återställs. Samtidiga datumändringar avvisas
   med 409 och data laddas om, så en annan användares datum inte skrivs över.

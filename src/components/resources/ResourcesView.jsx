@@ -36,7 +36,7 @@ function utilizationClass(pct) {
 }
 
 export default function ResourcesView() {
-  const { capacityData, hierarchyData, refreshAll, addToast } = useApp();
+  const { capacityData, hierarchyData, refreshAll, addToast, canEdit } = useApp();
   const [viewMode, setViewMode] = useState('people'); // 'people', 'squads', 'chart'
   const [selectedDomain, setSelectedDomain] = useState('ALL');
   const [selectedTribe, setSelectedTribe] = useState('ALL');
@@ -362,7 +362,7 @@ export default function ResourcesView() {
             Vem som jobbar med vad och hur belastade alla är under {year}. Organisation: Domän → Tribe → Team → Person.
           </span>
         </div>
-        <div className="resource-add-actions">
+        {canEdit && <div className="resource-add-actions">
           <button type="button" className="btn btn-add" onClick={() => openPersonModal('create')}>
             <i className="fa-solid fa-user-plus"></i>
             <span>Lägg till resurs</span>
@@ -371,7 +371,7 @@ export default function ResourcesView() {
             <i className="fa-solid fa-people-group"></i>
             <span>Lägg till team</span>
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Top KPI Summary Cards */}
@@ -620,7 +620,7 @@ export default function ResourcesView() {
                             <span className="weekly-hours-chip" title="Standard veckotimmar — fördelade per arbetsdag">
                               {weeklyHours} h/v
                             </span>
-                            <div className="row-actions">
+                            {canEdit && <div className="row-actions">
                               <button
                                 type="button"
                                 className="row-action-btn"
@@ -643,7 +643,7 @@ export default function ResourcesView() {
                               >
                                 <i className="fa-solid fa-trash"></i>
                               </button>
-                            </div>
+                            </div>}
                           </div>
                         </td>
 
@@ -654,14 +654,14 @@ export default function ResourcesView() {
                           const taskSummary = mData.tasks.map((t) => `• ${t.work_item_name} (${t.monthlyDemandHours}h)`).join('\n');
                           const tooltip = `${p.name} — ${m}\nBehov: ${mData.demandHours}h / Kapacitet: ${mData.capacityHours}h (${mData.utilizationPct}%)\n${
                             taskSummary ? `\nTilldelade aktiviteter:\n${taskSummary}` : '\nInga aktuella aktivitetstilldelningar'
-                          }\n\n[Klicka på cellen för att justera kapacitet]`;
+                          }${canEdit ? '\n\n[Klicka på cellen för att justera kapacitet]' : ''}`;
 
                           return (
                             <td key={m} className="util-cell">
                               <div
                                 className={`util-badge-box ${statusClass}`}
                                 title={tooltip}
-                                onClick={(e) => handleOpenCapEditor(p, m, mData.capacityHours, e)}
+                                onClick={canEdit ? (e) => handleOpenCapEditor(p, m, mData.capacityHours, e) : undefined}
                               >
                                 <span>{mData.utilizationPct}%</span>
                                 <span className="util-hours-sub">
@@ -805,7 +805,7 @@ export default function ResourcesView() {
                             <span className="person-name-text">{tm.name}</span>
                             <span className="person-role-text">{teamMemberCount(tm.id)} resurser</span>
                           </div>
-                          {!isPseudoRow && (
+                          {canEdit && !isPseudoRow && (
                             <div className="row-actions">
                               <button
                                 type="button"

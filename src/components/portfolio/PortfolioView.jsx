@@ -19,7 +19,7 @@ function formatUpdated(iso) {
 }
 
 export default function PortfolioView() {
-  const { projectsData, setCurrentView, setSelectedProjectId, refreshAll, addToast } = useApp();
+  const { projectsData, setCurrentView, setSelectedProjectId, setPlanProjectId, refreshAll, addToast, canEdit } = useApp();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [search, setSearch] = useState('');
@@ -53,6 +53,7 @@ export default function PortfolioView() {
 
   const openProject = (project) => {
     setSelectedProjectId(project.id);
+    setPlanProjectId(project.id);
     setCurrentView('plan');
   };
 
@@ -84,12 +85,12 @@ export default function PortfolioView() {
             Klicka på ett projekt för att öppna dess plan.
           </p>
         </div>
-        <div className="portfolio-header-actions">
+        {canEdit && <div className="portfolio-header-actions">
           <button className="btn btn-primary" onClick={openCreate}>
             <i className="fa-solid fa-plus"></i>
             <span>Nytt projekt</span>
           </button>
-        </div>
+        </div>}
       </div>
 
       {/* Sammanfattningskort ur data */}
@@ -183,12 +184,12 @@ export default function PortfolioView() {
               <button className="btn-icon" title="Öppna projekt" onClick={() => openProject(p)}>
                 <i className="fa-solid fa-arrow-right"></i>
               </button>
-              <button className="btn-icon" title="Redigera projekt" onClick={() => openEdit(p)}>
+              {canEdit && <><button className="btn-icon" title="Redigera projekt" onClick={() => openEdit(p)}>
                 <i className="fa-solid fa-pen"></i>
               </button>
               <button className="btn-icon" title="Ta bort projekt" onClick={() => handleDeleteProject(p)}>
                 <i className="fa-solid fa-trash-can"></i>
-              </button>
+              </button></>}
             </div>
           </div>
         ))}

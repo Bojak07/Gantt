@@ -1,15 +1,28 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../services/api.js';
 
 const AppContext = createContext();
 
 export function AppProvider({ children }) {
-  const [currentView, setCurrentView] = useState('portfolio'); // default to portfolio overview (ZupaViz design)
+  const [currentView, setCurrentView] = useState('portfolio');
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
   const [preferences, setPreferences] = useState({});
   const [preferencesReady, setPreferencesReady] = useState(false);
+  const [planProjectId, setPlanProjectId] = useState(null);
+  const preferenceQueue = useRef(Promise.resolve());
+  const currentPreferences = useRef(preferences);
+  currentPreferences.current = preferences;
+
+  const saveGanttPreferences = useCallback((gantt) => {
+    const next = { ...currentPreferences.current, gantt };
+    currentPreferences.current = next;
+    setPreferences(next);
+    const pending = preferenceQueue.current.catch(() => {}).then(() => api.savePreferences(next));
+    preferenceQueue.current = pending;
+    return pending;
+  }, []);
 
   const loadSession = useCallback(async () => {
     const session = await api.session();
@@ -63,7 +76,7 @@ export function AppProvider({ children }) {
       if (err.status === 401) { setUser(null); setPreferencesReady(false); }
       console.error('Failed to load application data:', err);
       setError(err.message);
-      addToast(`Error loading data: ${err.message}`, 'error');
+      addToast(`Kunde inte hämta data: ${err.message}`, 'error');
     } finally {
       setLoading(false);
     }
@@ -73,10 +86,10 @@ export function AppProvider({ children }) {
     try {
       setLoading(true);
       await api.resetDemoData();
-      addToast('Demo database restored to initial clean enterprise state!', 'success');
+      addToast('Demodatan är återställd.', 'success');
       await refreshAll();
     } catch (err) {
-      addToast(`Failed to reset demo data: ${err.message}`, 'error');
+      addToast(`Kunde inte återställa demodata: ${err.message}`, 'error');
       setLoading(false);
     }
   }, [addToast, refreshAll]);
@@ -90,8 +103,9 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider
       value={{
-        user, authReady, setupRequired, loadSession, preferences, setPreferences, preferencesReady,
+        user, authReady, setupRequired, loadSession, preferences, saveGanttPreferences, preferencesReady,
         canEdit: user?.role === 'ADMIN' || user?.role === 'EDITOR', refreshProjects,
+        planProjectId, setPlanProjectId,
         currentView,
         setCurrentView,
         selectedProjectId,

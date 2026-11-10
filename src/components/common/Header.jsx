@@ -23,8 +23,8 @@ export default function Header() {
     user,
     canEdit
   } = useApp();
-  const [accountsOpen, setAccountsOpen] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false);
 
   const handleReset = async () => {
     if (window.confirm('Vill du återställa all demodata? Dina ändringar försvinner.')) {
@@ -34,7 +34,7 @@ export default function Header() {
     }
   };
 
-  const showProjectPicker = currentView !== 'portfolio';
+  const showProjectPicker = currentView !== 'portfolio' && currentView !== 'plan';
 
   return (
     <header className="app-header">
@@ -67,7 +67,7 @@ export default function Header() {
 
       <div className="header-actions">
         {showProjectPicker && (
-          <label className="header-project-picker" title="Välj vilket projekt som visas i Plan, Resurser, Management och Presentation">
+          <label className="header-project-picker" title="Välj vilket projekt som visas i Resurser, Management och Presentation">
             <i className="fa-solid fa-folder"></i>
             <select
               value={selectedProjectId || 'ALL'}
@@ -82,9 +82,6 @@ export default function Header() {
           </label>
         )}
 
-        <button className="btn btn-secondary" onClick={() => setAccountsOpen(true)} title={ROLE_NAMES[user?.role]}>{user?.name} · {ROLE_NAMES[user?.role]}</button>
-        {accountsOpen && <AccountPanel onClose={() => setAccountsOpen(false)} />}
-
         <button
           className="btn-icon"
           onClick={refreshAll}
@@ -95,7 +92,7 @@ export default function Header() {
           <i className={`fa-solid fa-arrows-rotate ${loading ? 'fa-spin' : ''}`}></i>
         </button>
 
-        <button
+        {canEdit && <button
           className="btn-link"
           onClick={handleReset}
           disabled={resetting || loading}
@@ -103,7 +100,11 @@ export default function Header() {
         >
           <i className={`fa-solid fa-clock-rotate-left ${resetting ? 'fa-spin' : ''}`}></i>
           <span>{resetting ? 'Återställer…' : 'Återställ demo'}</span>
+        </button>}
+        <button className="btn btn-secondary btn-compact" onClick={() => setAccountsOpen(true)} title={`${user.name} · ${ROLE_NAMES[user.role]}`}>
+          <i className="fa-solid fa-circle-user" aria-hidden="true"></i> Konto
         </button>
+        {accountsOpen && <AccountPanel onClose={() => setAccountsOpen(false)} />}
       </div>
     </header>
   );

@@ -4,7 +4,7 @@ import App from './App.jsx';
 import { AppProvider } from './context/AppContext.jsx';
 import './styles/main.css';
 import './styles/gantt.css';
-import './styles/plan.css';
+import './styles/plan-controls.css';
 import './styles/resources.css';
 import './styles/presentation.css';
 
