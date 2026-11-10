@@ -25,7 +25,7 @@ export default function AccountPanel({ onClose }) {
     <section className="modal-card account-card" role={managing ? 'dialog' : undefined} aria-modal={managing || undefined} aria-label={managing ? 'Konton' : 'Inloggning'} onClick={e => e.stopPropagation()}>
       <div className="modal-header"><h2>{managing ? 'Konton' : setupRequired ? 'Skapa administratörskonto' : 'Logga in'}</h2>{managing && <button className="btn btn-icon" onClick={onClose} aria-label="Stäng konton">×</button>}</div>
       <div className="modal-body">
-        {!managing && <p className="account-intro">{setupRequired ? 'Skapa det första kontot för Project Planning Hub. Därefter kan du lägga till redigerare och läsare.' : 'Project Planning Hub · Din projektplan och sparade vy.'}</p>}
+        {!managing && <p className="account-intro">{setupRequired ? 'Skapa det första kontot för ZupaViz. Därefter kan du lägga till redigerare och läsare.' : 'ZupaViz · Din projektplan och sparade vy.'}</p>}
         {managing && <><p>Inloggad som {user.name} · {ROLE_NAMES[user.role]}</p><button className="btn btn-secondary" onClick={async () => { await api.logout(); window.location.reload(); }}>Logga ut</button></>}
         {(!managing || user.role === 'ADMIN') && <>
           {managing && <><ul className="account-users">{users.map(u => <li key={u.id}><span>{u.name}<small>{u.username}</small></span><span>{ROLE_NAMES[u.role]}</span></li>)}</ul><h3>Nytt konto</h3></>}

@@ -141,8 +141,11 @@
 
 /* Left Tree Panel - Responsive Width */
 .gantt-tree-panel {
-  width: 560px;
-  min-width: 280px;
+  --tree-status-width: 44px;
+  --tree-date-width: clamp(78px, 32%, 158px);
+  --tree-owner-width: clamp(48px, 14%, 72px);
+  width: 589px;
+  min-width: 0;
   max-width: 45%;
   height: 100%;
   border-right: 1px solid var(--border-color);
@@ -151,7 +154,6 @@
   flex-direction: column;
   flex-shrink: 0;
   z-index: 10;
-  transition: width 0.1s ease;
   box-shadow: 4px 0 10px rgba(0, 0, 0, 0.08); /* Shadow divider between tree and timeline */
 }
 
@@ -168,11 +170,12 @@
   flex-shrink: 0;
 }
 
-.tree-header-col-name { flex: 1; min-width: 120px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
-.tree-header-col-state { width: 44px; text-align: center; }
-.tree-header-col-dates { width: 100px; text-align: right; }
-.tree-header-col-progress { width: 46px; text-align: right; }
-.tree-header-col-assignee { width: 64px; text-align: center; }
+.tree-header-col-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 4px; }
+.tree-header-col-state, .tree-meta-state { flex: 0 0 var(--tree-status-width); }
+.tree-header-col-dates, .tree-meta-dates { flex: 0 0 var(--tree-date-width); }
+.tree-header-col-assignee, .tree-meta-assignee { flex: 0 0 var(--tree-owner-width); }
+.tree-header-col-state, .tree-header-col-assignee { text-align: center; }
+.tree-header-col-dates { text-align: right; }
 
 .tree-body {
   flex: 1;
@@ -198,7 +201,7 @@
 
 .tree-row.selected {
   background-color: var(--primary-light);
-  border-left: 3px solid var(--primary);
+  box-shadow: inset 3px 0 var(--primary);
 }
 
 .tree-row-project {
@@ -263,10 +266,8 @@
 .tree-icon-milestone { color: var(--color-milestone); font-size: 11px; }
 
 .tree-meta-state {
-  width: 44px;
   display: flex;
   justify-content: center;
-  flex-shrink: 0;
 }
 
 /* R/G/Y-statusprick (samma färger som badges och staplar) */
@@ -282,26 +283,16 @@
 .status-dot-red { background: var(--status-red); }
 
 .tree-meta-dates {
-  width: 100px;
-  flex-shrink: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 11.5px;
   color: var(--text-muted);
   text-align: right;
   white-space: nowrap;
 }
 
-.tree-meta-progress {
-  width: 46px;
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 600;
-  text-align: right;
-  color: var(--text-primary);
-}
-
 .tree-meta-assignee {
-  width: 64px;
-  flex-shrink: 0;
   display: flex;
   justify-content: center;
 }
@@ -589,22 +580,6 @@
   stroke: var(--accent-pop);
   stroke-width: 2.5px;
   stroke-dasharray: none;
-}
-
-/* Media Queries for Tablet & Narrow Screens */
-@media (max-width: 1024px) {
-  .gantt-tree-panel {
-    width: 320px;
-    min-width: 240px;
-  }
-  .tree-header-col-dates,
-  .tree-meta-dates {
-    display: none;
-  }
-  .tree-header-col-assignee,
-  .tree-meta-assignee {
-    width: 44px;
-  }
 }
 
 @media (max-width: 768px) {

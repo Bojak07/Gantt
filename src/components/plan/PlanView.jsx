@@ -1,253 +1,1093 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { api } from '../../services/api.js';
-import { getTimelineViewport, calculateFitCoordinates, formatShortDate } from '../../utils/dateUtils.js';
-import { DAY, dependencyConflicts, isDateOnly, nextDate, shiftSchedule, validSchedule, wallTime } from '../../../shared/schedule.js';
-import { ALL_FILTERS, matchesItem, selected, sanitizeFilters } from '../../utils/planFilters.js';
-import CheckboxFilter from './CheckboxFilter.jsx';
+import { DAY, dependencyConflicts, isDateOnly, shiftSchedule, validSchedule } from '../../../shared/schedule.js';
+import { ALL_FILTERS, matchesItem, sanitizeFilters, selected } from '../../utils/planFilters.js';
+import {
+  getCenteredViewport,
+  calculateFitCoordinates,
+  formatShortDate,
+  todayISO,
+  addDaysISO,
+  ZOOM_SPAN_DAYS,
+  ZOOM_LABELS
+} from '../../utils/dateUtils.js';
 import WorkItemModal from './WorkItemModal.jsx';
 import PhaseModal from './PhaseModal.jsx';
 import DependencyModal from './DependencyModal.jsx';
+import CheckboxFilter from './CheckboxFilter.jsx';
 
-const STATUS = { GREEN: 'Grön', YELLOW: 'Gul', RED: 'Röd' };
-const ZOOMS = ['DAY', 'WEEK', '1M', '3M', '6M', '12M', 'YEAR'];
-const ZOOM_NAMES = { DAY: 'Dag', WEEK: 'Vecka', YEAR: 'År' };
-const COLUMNS = [{ id: 'dates', name: 'Datum', width: 170 }, { id: 'progress', name: 'Klart', width: 55 }, { id: 'owner', name: 'Ansvarig', width: 95 }];
+// Status är endast GREEN / YELLOW / RED (kanonisk R/G/Y)
+const STATUS_LABELS = { GREEN: 'Grön', YELLOW: 'Gul', RED: 'Röd' };
 const ROW_HEIGHT = 30;
-const today = () => wallTime(new Date().toISOString()).slice(0, 10);
+const ZOOMS = Object.keys(ZOOM_LABELS);
+const COLUMNS = [{ id: 'dates', name: 'Period' }, { id: 'owner', name: 'Ansvarig' }];
+
+const normalizeStatus = (status) => {
+  const s = String(status || '').toUpperCase();
+  return s === 'YELLOW' || s === 'RED' ? s : 'GREEN';
+};
 
 export default function PlanView() {
-  const { projectsData, hierarchyData, selectedProjectId, canEdit, preferences, setPreferences, user, refreshProjects, refreshAll, addToast } = useApp();
+  const { projectsData, hierarchyData, planProjectId, setPlanProjectId, canEdit, preferences, saveGanttPreferences, refreshAll, refreshProjects, addToast } = useApp();
   const saved = preferences.gantt || {};
-  const [filters, setFilters] = useState(() => sanitizeFilters(saved.filters || { ...ALL_FILTERS, projects: selectedProjectId ? [selectedProjectId] : null }));
-  const [columns, setColumns] = useState(() => Array.isArray(saved.columns) ? saved.columns.filter(id => COLUMNS.some(c => c.id === id)) : []);
-  const [zoom, setZoom] = useState(ZOOMS.includes(saved.zoom) ? saved.zoom : 'YEAR');
-  const [year, setYear] = useState(Number(today().slice(0, 4)));
-  const [anchor, setAnchor] = useState(today()), [offset, setOffset] = useState(0);
-  const [query, setQuery] = useState(''), [view, setView] = useState('GANTT'), [level, setLevel] = useState('ALL');
-  const [collapsed, setCollapsed] = useState(new Set());
-  const [itemModal, setItemModal] = useState(null), [phaseModal, setPhaseModal] = useState(null), [dependencyModal, setDependencyModal] = useState(false);
-  const [selectedId, setSelectedId] = useState(null), [drag, setDrag] = useState(null), [saving, setSaving] = useState(false);
-  const [saveState, setSaveState] = useState('Sparat'), [preferenceError, setPreferenceError] = useState('');
-  const [width, setWidth] = useState(1000);
-  const stage = useRef(null), gesture = useRef(null), suppressClick = useRef(false), saveQueue = useRef(Promise.resolve());
-  const latestPreferences = useRef(preferences);
-  latestPreferences.current = preferences;
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filters, setFilters] = useState(() => sanitizeFilters({
+    ...saved.filters,
+    ...(planProjectId ? { projects: [planProjectId] } : {})
+  }));
+  const [columns, setColumns] = useState(() => Array.isArray(saved.columns)
+    ? saved.columns.filter(id => COLUMNS.some(column => column.id === id))
+    : []);
+  const [zoomLevel, setZoomLevel] = useState(() => ZOOMS.includes(saved.zoom) ? saved.zoom : 'YEAR');
+  // Datumet som ligger i mitten av tidslinjen (standard: idag)
+  const [centerDate, setCenterDate] = useState(todayISO());
+  const [filtersOpen, setFiltersOpen] = useState(() => Object.values(filters).some(value => value !== null));
+  const [containerWidth, setContainerWidth] = useState(0); // Measured timeline panel width (Fit Year + zoom overflow)
+  const [phaseModalOpen, setPhaseModalOpen] = useState(false);
+  const [editingPhase, setEditingPhase] = useState(null);
+  const [defaultProjectId, setDefaultProjectId] = useState(null);
+  const [depModalOpen, setDepModalOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('GANTT'); // 'GANTT' | 'TABLE'
+
+  // Allt är utfällt som standard; vi sparar bara det användaren fällt ihop
+  const [collapsedProjects, setCollapsedProjects] = useState({});
+  const [collapsedPhases, setCollapsedPhases] = useState({});
+
+  const [selectedItemId, setSelectedItemId] = useState(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState(null);
+  const [selectedPhaseId, setSelectedPhaseId] = useState(null);
+
+  const treePanelRef = useRef(null);
+  const timelinePanelRef = useRef(null);
+  const gesture = useRef(null);
+  const itemPress = useRef(null);
+  const suppressClick = useRef(false);
+  const [hoveredItemId, setHoveredItemId] = useState(null);
+  const [focusedItemId, setFocusedItemId] = useState(null);
+  const [drag, setDrag] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveState, setSaveState] = useState('');
+  const [preferenceError, setPreferenceError] = useState('');
+  const lastPreferences = useRef({ filters, columns, zoom: zoomLevel });
 
   useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
-    observer.observe(element); setWidth(element.clientWidth);
-    return () => observer.disconnect();
-  }, [view]);
+    if (planProjectId) setPlanProjectId(null);
+  }, [planProjectId, setPlanProjectId]);
 
   useEffect(() => {
-    const next = { ...latestPreferences.current, gantt: { filters, columns, zoom } };
-    saveQueue.current = saveQueue.current.catch(() => {}).then(async () => {
-      try { await api.savePreferences(next); setPreferences(next); setPreferenceError(''); }
-      catch (err) { setPreferenceError(`Filtervalen kunde inte sparas: ${err.message}`); }
-    });
-  }, [filters, columns, zoom, setPreferences, user.id]);
+    const previous = lastPreferences.current;
+    if (previous.filters === filters && previous.columns === columns && previous.zoom === zoomLevel) return;
+    const next = { filters, columns, zoom: zoomLevel };
+    lastPreferences.current = next;
+    let current = true;
+    saveGanttPreferences(next)
+      .then(() => { if (current) setPreferenceError(''); })
+      .catch(error => { if (current) setPreferenceError(error.message); });
+    return () => { current = false; };
+  }, [filters, columns, zoomLevel, saveGanttPreferences]);
 
-  const viewport = useMemo(() => getTimelineViewport(zoom, offset, year, anchor), [zoom, offset, year, anchor]);
-  const treeWidth = 300 + COLUMNS.filter(c => columns.includes(c.id)).reduce((sum, c) => sum + c.width, 0);
-  const timelineWidth = zoom === 'YEAR' ? Math.max(320, width - treeWidth) : Math.max(width - treeWidth, viewport.totalDays * ({ DAY: 1152, WEEK: 192, '1M': 42, '3M': 15, '6M': 8, '12M': 4 }[zoom] || 4));
-  const gridWidth = treeWidth + timelineWidth;
-  const options = {
-    projects: projectsData.projects.map(p => ({ id: p.id, name: p.name })),
-    teams: hierarchyData.teams, tribes: hierarchyData.tribes, domains: hierarchyData.domains,
-    statuses: Object.entries(STATUS).map(([id, name]) => ({ id, name, color: id.toLowerCase() }))
+  // Measure the timeline panel so Fit Year matches the viewport exactly and zoomed modes can overflow
+  useEffect(() => {
+    const el = timelinePanelRef.current;
+    if (!el) return;
+    const update = () => setContainerWidth(el.clientWidth);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [viewMode]);
+
+  // Synchronized vertical scroll
+  const handleTreeScroll = (e) => {
+    if (timelinePanelRef.current) {
+      timelinePanelRef.current.scrollTop = e.target.scrollTop;
+    }
   };
-  const filtered = useMemo(() => projectsData.projects.filter(p => selected(filters.projects, p.id)).map(project => ({ ...project,
-    phases: project.phases.map(phase => ({ ...phase, workItems: phase.workItems.filter(item => matchesItem(item, filters, hierarchyData, query)) })).filter(phase => phase.workItems.length)
-  })).filter(project => project.phases.length), [projectsData, filters, hierarchyData, query]);
-  const tableRows = useMemo(() => filtered.flatMap(p => p.phases.flatMap(ph => ph.workItems.map(item => ({ item, phase: ph, project: p })))), [filtered]);
-  const rows = useMemo(() => filtered.flatMap(project => {
-    const result = level === 'TASKS' ? [] : [{ id: project.id, type: 'project', data: project }];
-    if (level === 'PROJECTS' || (level !== 'TASKS' && collapsed.has(project.id))) return result;
-    project.phases.forEach(phase => {
-      if (level !== 'TASKS') result.push({ id: phase.id, type: 'phase', data: phase, projectId: project.id });
-      if (level === 'PHASES' || (level !== 'TASKS' && collapsed.has(phase.id))) return;
-      phase.workItems.forEach(item => result.push({ id: item.id, type: 'item', data: item, projectId: project.id }));
-    });
-    return result;
-  }), [filtered, collapsed, level]);
-  const items = useMemo(() => projectsData.flatWorkItems.map(item => drag?.id === item.id ? { ...item, ...drag.dates } : item), [projectsData.flatWorkItems, drag]);
-  const conflicts = useMemo(() => {
-    const visible = new Set(tableRows.map(row => row.item.id));
-    return dependencyConflicts(items, projectsData.dependencies).filter(dep => visible.has(dep.predecessor_id) || visible.has(dep.successor_id));
-  }, [items, projectsData.dependencies, tableRows]);
-  const rowMap = new Map(rows.map((row, index) => [row.id, index]));
-  const itemMap = new Map(items.map(item => [item.id, item]));
-  const coords = item => calculateFitCoordinates(item.start_date || item.computedStartDate, item.end_date || item.computedEndDate, viewport.startDate, viewport.totalDays);
-  const coordData = data => ({ start_date: data.computedStartDate || data.start_date, end_date: data.computedEndDate || data.end_date });
-  const activeIds = projectsData.projects.filter(p => selected(filters.projects, p.id)).map(p => p.id);
 
-  const toggle = id => setCollapsed(previous => { const next = new Set(previous); next.has(id) ? next.delete(id) : next.add(id); return next; });
-  const changeZoom = mode => {
-    if (saving || gesture.current) return;
-    const date = ['YEAR', '12M'].includes(zoom) ? today() : viewport.startDate.toISOString().slice(0, 10);
-    const month = Number(date.slice(5, 7)) - 1;
-    setZoom(mode); setYear(Number(date.slice(0, 4))); setAnchor(date);
-    setOffset(['DAY', 'WEEK'].includes(mode) ? 0 : Math.floor(month / ({ '1M': 1, '3M': 3, '6M': 6 }[mode] || 12)));
-    if (stage.current) stage.current.scrollLeft = 0;
+  const handleTimelineScroll = (e) => {
+    if (treePanelRef.current) {
+      treePanelRef.current.scrollTop = e.target.scrollTop;
+    }
   };
+
+  const toggleProject = (id) => {
+    setCollapsedProjects((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const togglePhase = (id) => {
+    setCollapsedPhases((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const expandAll = () => {
+    setCollapsedProjects({});
+    setCollapsedPhases({});
+  };
+
+  const collapseAll = () => {
+    const allPh = {};
+    projectsData.projects.forEach((p) => {
+      (p.phases || []).forEach((ph) => { allPh[ph.id] = true; });
+    });
+    setCollapsedProjects({});
+    setCollapsedPhases(allPh);
+  };
+
+  const activeFilterCount = Object.values(filters).filter(value => value !== null).length;
+
+  const clearFilters = () => {
+    setFilters({ ...ALL_FILTERS });
+    setSearchQuery('');
+  };
+
+  const jumpToToday = () => setCenterDate(todayISO());
+
+  // Bläddra ett halvt fönster bakåt/framåt
+  const shiftWindow = (direction) => {
+    const span = ZOOM_SPAN_DAYS[zoomLevel];
+    const step = span <= 7 ? span : Math.floor(span / 2);
+    setCenterDate((c) => addDaysISO(c, direction * step));
+  };
+
+  // Mushjul över tidslinjen = zooma in/ut (mitten behålls)
+  const zoomLevelRef = useRef(zoomLevel);
   useEffect(() => {
-    const element = stage.current;
-    if (!element) return;
-    let last = 0;
-    const wheel = event => {
-      if (!event.ctrlKey) return;
-      event.preventDefault();
-      if (Date.now() - last < 200 || event.deltaY === 0) return;
-      last = Date.now();
-      const index = ZOOMS.indexOf(zoom);
-      changeZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, index + (event.deltaY > 0 ? 1 : -1)))]);
+    zoomLevelRef.current = zoomLevel;
+  }, [zoomLevel]);
+
+  useEffect(() => {
+    const el = timelinePanelRef.current;
+    if (!el) return;
+    const onWheel = (e) => {
+      if (!e.ctrlKey || e.deltaY === 0 || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      if (gesture.current || saving) return;
+      const idx = ZOOMS.indexOf(zoomLevelRef.current);
+      const next = e.deltaY > 0 ? Math.min(ZOOMS.length - 1, idx + 1) : Math.max(0, idx - 1);
+      if (ZOOMS[next] !== zoomLevelRef.current) setZoomLevel(ZOOMS[next]);
     };
-    element.addEventListener('wheel', wheel, { passive: false });
-    return () => element.removeEventListener('wheel', wheel);
-  }, [zoom, viewport, saving, view]);
-  const navigate = direction => {
-    if (zoom === 'DAY' || zoom === 'WEEK') { setAnchor(nextDate(anchor, direction * (zoom === 'DAY' ? 1 : 7))); setOffset(0); return; }
-    const count = { '1M': 12, '3M': 4, '6M': 2 }[zoom] || 1;
-    const next = offset + direction;
-    if (next < 0) { setYear(year - 1); setOffset(count - 1); }
-    else if (next >= count) { setYear(year + 1); setOffset(0); }
-    else setOffset(next);
-  };
-  const goToday = () => {
-    setYear(Number(today().slice(0, 4))); setAnchor(today());
-    setOffset(['DAY', 'WEEK'].includes(zoom) ? 0 : Math.floor((Number(today().slice(5, 7)) - 1) / ({ '1M': 1, '3M': 3, '6M': 6 }[zoom] || 12)));
-    if (stage.current) stage.current.scrollLeft = 0;
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [saving, viewMode]);
+
+  const handleZoomChange = (mode) => {
+    if (!saving && !gesture.current) setZoomLevel(mode);
   };
 
-  const startDrag = (event, item, mode) => {
-    if (!canEdit || saving || event.button !== 0) return;
-    event.preventDefault(); event.stopPropagation(); event.currentTarget.setPointerCapture(event.pointerId);
-    gesture.current = { item, mode, x: event.clientX, scroll: stage.current.scrollLeft, changed: false, dates: null };
-    setSelectedId(item.id); setDrag({ id: item.id, dates: item });
+  // Fönstret med centerDate i mitten – får alltid plats på skärmen (ingen sidscroll)
+  const viewport = useMemo(() => getCenteredViewport(zoomLevel, centerDate), [zoomLevel, centerDate]);
+  const fine = zoomLevel === 'DAY' || zoomLevel === 'WEEK';
+  const innerWidthPx = fine ? Math.max(containerWidth, zoomLevel === 'DAY' ? 960 : 1344) : containerWidth;
+  const isCenteredOnToday = centerDate === todayISO();
+
+  const scopedProjects = useMemo(() => projectsData.projects.filter(project => selected(filters.projects, project.id)), [projectsData.projects, filters.projects]);
+  const filteredProjects = useMemo(() => {
+    const hasActivityFilters = searchQuery || [filters.teams, filters.tribes, filters.domains, filters.statuses].some(value => value !== null);
+    if (!hasActivityFilters) return scopedProjects;
+    return scopedProjects.map(project => ({
+      ...project,
+      phases: project.phases.map(phase => ({
+        ...phase,
+        workItems: phase.workItems.filter(item => matchesItem(item, filters, hierarchyData, searchQuery))
+      })).filter(phase => phase.workItems.length > 0)
+    })).filter(project => project.phases.length > 0);
+  }, [scopedProjects, filters, hierarchyData, searchQuery]);
+  const activeProjectId = scopedProjects.length === 1 ? scopedProjects[0].id : null;
+  const filterGroups = [
+    ['projects', 'Projekt', projectsData.projects],
+    ['statuses', 'Status', Object.entries(STATUS_LABELS).map(([id, name]) => ({ id, name, color: id.toLowerCase() }))],
+    ['domains', 'Domän', hierarchyData.domains],
+    ['tribes', 'Tribe', hierarchyData.tribes],
+    ['teams', 'Team', hierarchyData.teams]
+  ];
+
+  // Flatten filtered projects and their expanded groups.
+  const visibleRows = useMemo(() => {
+    const rows = [];
+
+    filteredProjects.forEach((project) => {
+      const projExpanded = !collapsedProjects[project.id];
+
+      rows.push({
+        type: 'project',
+        id: project.id,
+        data: project,
+        isExpanded: projExpanded,
+        level: 1
+      });
+
+      if (projExpanded) {
+        project.phases.forEach((phase) => {
+          const phaseExpanded = !collapsedPhases[phase.id];
+
+          rows.push({
+            type: 'phase',
+            id: phase.id,
+            projectId: project.id,
+            data: phase,
+            isExpanded: phaseExpanded,
+            level: 2
+          });
+
+          if (phaseExpanded) {
+            phase.workItems.forEach((item) => {
+              rows.push({
+                type: 'item',
+                id: item.id,
+                phaseId: phase.id,
+                projectId: project.id,
+                data: item,
+                level: 3
+              });
+            });
+          }
+        });
+      }
+    });
+
+    return rows;
+  }, [filteredProjects, collapsedProjects, collapsedPhases]);
+
+  const tableRows = useMemo(() => filteredProjects.flatMap(project =>
+    project.phases.flatMap(phase => phase.workItems.map(item => ({ project, phase, item })))
+  ).sort((a, b) => a.item.start_date.localeCompare(b.item.start_date)), [filteredProjects]);
+
+  const previewItems = useMemo(() => projectsData.flatWorkItems.map(item =>
+    drag?.id === item.id ? { ...item, ...drag.dates } : item
+  ), [projectsData.flatWorkItems, drag]);
+  const itemMap = useMemo(() => new Map(previewItems.map(item => [item.id, item])), [previewItems]);
+  const inspectedItemId = hoveredItemId ?? focusedItemId;
+  const inspectedItem = viewMode === 'GANTT' && !modalOpen && !phaseModalOpen && !depModalOpen &&
+    visibleRows.some(row => row.type === 'item' && row.id === inspectedItemId)
+    ? itemMap.get(inspectedItemId)
+    : null;
+  const conflicts = useMemo(() => {
+    const visibleItems = new Set(tableRows.map(({ item }) => item.id));
+    return dependencyConflicts(previewItems, projectsData.dependencies)
+      .filter(dep => visibleItems.has(dep.predecessor_id) || visibleItems.has(dep.successor_id));
+  }, [previewItems, projectsData.dependencies, tableRows]);
+  const conflictIds = useMemo(() => new Set(conflicts.map(dep => dep.id)), [conflicts]);
+  const conflictedItems = useMemo(() => new Set(conflicts.flatMap(dep => [dep.predecessor_id, dep.successor_id])), [conflicts]);
+
+  // Dependency coordinate map for SVG arrows inside current viewport
+  const dependencyLines = useMemo(() => {
+    const rowPositions = {};
+    visibleRows.forEach((row, index) => {
+      rowPositions[row.id] = index;
+    });
+
+    const lines = [];
+    projectsData.dependencies.forEach((dep) => {
+      const predRowIdx = rowPositions[dep.predecessor_id];
+      const succRowIdx = rowPositions[dep.successor_id];
+
+      if (predRowIdx !== undefined && succRowIdx !== undefined) {
+        const predItem = itemMap.get(dep.predecessor_id);
+        const succItem = itemMap.get(dep.successor_id);
+
+        if (predItem && succItem) {
+          const predCoords = calculateFitCoordinates(predItem.start_date, predItem.end_date, viewport.startDate, viewport.totalDays);
+          const succCoords = calculateFitCoordinates(succItem.start_date, succItem.end_date, viewport.startDate, viewport.totalDays);
+
+          if ((predCoords.isVisible || succCoords.isVisible) && innerWidthPx > 0) {
+            // Pixel coordinates (SVG path data does not support percentages)
+            const startX = (predCoords.leftPct + (predItem.is_milestone ? 0 : predCoords.widthPct)) / 100 * innerWidthPx;
+            const startY = predRowIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+            const endX = (Math.max(0, Math.min(100, succCoords.leftPct)) / 100) * innerWidthPx;
+            const endY = succRowIdx * ROW_HEIGHT + ROW_HEIGHT / 2;
+
+            lines.push({
+              id: dep.id,
+              startX,
+              startY,
+              endX,
+              endY,
+              type: dep.type
+            });
+          }
+        }
+      }
+    });
+
+    return lines;
+  }, [visibleRows, projectsData.dependencies, itemMap, viewport, innerWidthPx]);
+
+  // Today marker: always the real current date (only visible when the viewport contains it)
+  const todayStr = todayISO();
+
+  const todayCoords = useMemo(() => {
+    const c = calculateFitCoordinates(todayStr, todayStr, viewport.startDate, viewport.totalDays);
+    // Mitt i dagens cell (rå position, inte den klampade bredden)
+    return { ...c, centerPct: c.rawLeft + c.rawWidth / 2 };
+  }, [viewport, todayStr]);
+
+  const handleEditItem = (item, e) => {
+    e.stopPropagation();
+    if (!canEdit || suppressClick.current) return;
+    setEditingItem(item);
+    setModalOpen(true);
   };
+
+  const handleAddNew = (phaseId = null) => {
+    setEditingItem(null);
+    setSelectedPhaseId(phaseId);
+    setModalOpen(true);
+  };
+
+  const handleEditPhase = (phase, projectId, e) => {
+    e.stopPropagation();
+    if (!canEdit) return;
+    setEditingPhase(phase);
+    setDefaultProjectId(projectId);
+    setPhaseModalOpen(true);
+  };
+
+  const handleAddPhase = (projectId = null) => {
+    setEditingPhase(null);
+    setDefaultProjectId(projectId || scopedProjects[0]?.id || null);
+    setPhaseModalOpen(true);
+  };
+
+  const handleDeleteItem = async (item) => {
+    if (!window.confirm(`Ta bort "${item.name}"? Detta kan inte ångras.`)) return;
+    try {
+      await api.deleteWorkItem(item.id);
+      addToast('Aktiviteten togs bort.', 'success');
+      await refreshAll();
+    } catch (err) {
+      addToast(err.message, 'error');
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    const norm = normalizeStatus(status);
+    return <span className={`badge badge-${norm.toLowerCase()}`}>{STATUS_LABELS[norm]}</span>;
+  };
+
+  const getStatusDot = (status) => {
+    const norm = normalizeStatus(status);
+    return <span className={`status-dot status-dot-${norm.toLowerCase()}`} title={`Status: ${STATUS_LABELS[norm]}`} aria-label={STATUS_LABELS[norm]}></span>;
+  };
+
+  const getStatusBarClass = (status) => `gantt-bar-${normalizeStatus(status).toLowerCase()}`;
+
+  // Milstolpar får alltid egen mörk/neutral diamantfärg, oberoende av status
+  const getMilestoneClass = () => 'milestone-neutral';
+
+  const startResize = (event, item, mode) => {
+    if (!canEdit || saving || gesture.current || event.button !== 0) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    gesture.current = { item, mode, pointerId: event.pointerId, x: event.clientX, scroll: timelinePanelRef.current.scrollLeft, moved: false, dates: null };
+    setSelectedItemId(item.id);
+  };
+
   const moveDrag = event => {
     const current = gesture.current;
-    if (!current) return;
-    const delta = event.clientX - current.x + stage.current.scrollLeft - current.scroll;
-    if (Math.abs(delta) < 4 && !current.changed) return;
-    const fine = zoom === 'DAY' || zoom === 'WEEK';
+    if (!current || current.cancelled || current.pointerId !== event.pointerId) return;
+    const delta = event.clientX - current.x + timelinePanelRef.current.scrollLeft - current.scroll;
+    if (Math.abs(delta) < 4 && !current.moved) return;
+    current.moved = true;
     const step = fine ? 15 * 60000 : DAY;
-    const amount = Math.round(delta / timelineWidth * viewport.totalDays * DAY / step) * step;
+    const amount = Math.round(delta / innerWidthPx * viewport.totalDays * DAY / step) * step;
+    if (amount === 0) {
+      current.dates = null;
+      setDrag(null);
+      return;
+    }
     try {
       const dates = shiftSchedule(current.item, amount, current.mode, fine || !isDateOnly(current.item.start_date));
-      const error = validSchedule(dates.start_date, dates.end_date, Boolean(current.item.is_milestone));
-      current.changed = true; current.dates = error ? null : dates;
-      setDrag({ id: current.item.id, dates: dates, error });
-    } catch (err) { current.changed = true; current.dates = null; setDrag({ id: current.item.id, dates: current.item, error: err.message }); }
+      const error = validSchedule(dates.start_date, dates.end_date);
+      current.dates = error ? null : dates;
+      setDrag({ id: current.item.id, dates: error ? current.item : dates, error });
+    } catch (error) {
+      current.dates = null;
+      setDrag({ id: current.item.id, dates: current.item, error: error.message });
+    }
   };
+
   const finishDrag = async event => {
     const current = gesture.current;
-    if (!current) return;
+    if (!current || current.pointerId !== event.pointerId) return;
     gesture.current = null;
-    suppressClick.current = current.changed;
-    setTimeout(() => { suppressClick.current = false; }, 0);
-    if (!current.changed || !current.dates || event.type === 'pointercancel') { setDrag(null); return; }
+    suppressClick.current = current.moved;
+    if (current.moved) setTimeout(() => { suppressClick.current = false; }, 0);
+    if (!current.dates || event.type !== 'pointerup') {
+      setDrag(null);
+      return;
+    }
     const original = current.item;
-    if (current.dates.start_date === original.start_date && current.dates.end_date === original.end_date) { setDrag(null); return; }
-    setSaving(true); setSaveState('Sparar…');
+    setSaving(true);
+    setSaveState('Sparar…');
     try {
-      const result = await api.updateSchedule(original.id, { ...current.dates, expected_start: original.start_date, expected_end: original.end_date });
-      await refreshProjects(); setSaveState('Sparat');
-      if (result.conflicts.some(c => c.predecessor_id === original.id || c.successor_id === original.id)) addToast('Ändringen sparades. Kontrollera markerade beroendekonflikter.', 'warning');
-    } catch (err) {
-      setSaveState('Kunde inte spara'); addToast(err.message, 'error');
-      if (err.status === 409) await refreshProjects().catch(() => {});
-    } finally { setSaving(false); setDrag(null); }
+      const result = await api.updateSchedule(original.id, {
+        ...current.dates,
+        expected_start: original.start_date,
+        expected_end: original.end_date
+      });
+      await refreshProjects();
+      setSaveState('Sparat');
+      if (result.conflicts.some(dep => dep.predecessor_id === original.id || dep.successor_id === original.id)) {
+        addToast('Ändringen sparades. Kontrollera markerade beroendekonflikter.', 'warning');
+      }
+    } catch (error) {
+      setSaveState('Kunde inte spara');
+      addToast(error.message, 'error');
+      if (error.status === 409) await refreshProjects().catch(() => {});
+    } finally {
+      setSaving(false);
+      setDrag(null);
+    }
   };
-  useEffect(() => {
-    const cancel = event => { if (event.key === 'Escape' && gesture.current) { gesture.current = null; setDrag(null); } };
-    document.addEventListener('keydown', cancel); return () => document.removeEventListener('keydown', cancel);
-  }, []);
-  const editItem = item => { if (!suppressClick.current) { setSelectedId(item.id); if (canEdit) setItemModal({ item }); } };
 
-  return <div className="gp-view">
-    <div className="gp-heading"><h1>Projektplanering</h1><span role="status" className="gp-save">{saving ? '◌' : '☁'} {saveState}</span>{!canEdit && <span className="gp-readonly">Läsläge</span>}
-      <div className="gp-heading-actions"><input className="gp-search" aria-label="Sök aktivitet" placeholder="Sök aktivitet" value={query} onChange={e => setQuery(e.target.value)} />
-        <button className="btn btn-secondary" onClick={goToday}>Idag</button>
-        <CheckboxFilter label="Kolumner" options={COLUMNS} values={columns} onChange={values => setColumns(values ?? COLUMNS.map(c => c.id))} />
-        {canEdit && <button className="btn btn-primary" onClick={() => setItemModal({ item: null })}>+ Aktivitet</button>}
-      </div>
-    </div>
-    <div className="gp-filters">{[['projects', 'Projekt'], ['teams', 'Team'], ['tribes', 'Tribe'], ['domains', 'Domain'], ['statuses', 'Status']].map(([key, label]) => <CheckboxFilter key={key} label={label} options={options[key]} values={filters[key]} onChange={values => setFilters(previous => ({ ...previous, [key]: values }))} />)}
-      <button className="gp-link" onClick={() => setFilters({ ...ALL_FILTERS })}>Återställ filter</button>
-      <span className="gp-view-note">Din vy sparas automatiskt</span>
-    </div>
-    {preferenceError && <div className="gp-warning" role="alert">{preferenceError}<button onClick={() => setFilters({ ...filters })}>Försök igen</button></div>}
-    {conflicts.length > 0 && <details className="gp-warning" open={Boolean(drag)}><summary>{conflicts.length} beroendekonflikt{conflicts.length !== 1 ? 'er' : ''} · Kontrollera ordningen</summary><ul>{conflicts.map(c => <li key={c.id}>{c.successor_name} börjar innan {c.predecessor_name} är klar.</li>)}</ul></details>}
-    <div className="gp-controls">
-      <div className="gp-segment" aria-label="Visning">{['GANTT', 'TABLE'].map(mode => <button key={mode} className={view === mode ? 'active' : ''} onClick={() => setView(mode)}>{mode === 'GANTT' ? 'Gantt' : 'Tabell'}</button>)}</div>
-      <button className="gp-icon" onClick={() => navigate(-1)} aria-label="Föregående period">‹</button><span className="gp-period">{viewport.label}</span><button className="gp-icon" onClick={() => navigate(1)} aria-label="Nästa period">›</button>
-      <div className="gp-segment gp-zooms" aria-label="Zoom">{ZOOMS.map(mode => <button key={mode} className={zoom === mode ? 'active' : ''} onClick={() => changeZoom(mode)}>{ZOOM_NAMES[mode] || mode}</button>)}</div>
-      <details className="gp-more"><summary>Fler val</summary><div className="gp-more-menu">
-        <label>Nivå<select className="form-select" value={level} onChange={e => setLevel(e.target.value)}><option value="ALL">Alla nivåer</option><option value="PROJECTS">Endast projekt</option><option value="PHASES">Projekt och faser</option><option value="TASKS">Endast aktiviteter</option></select></label>
-        <button onClick={() => setCollapsed(new Set())}>Expandera alla</button><button onClick={() => setCollapsed(new Set(rows.filter(r => r.type !== 'item').map(r => r.id)))}>Fäll ihop alla</button>
-        {canEdit && <><button onClick={() => setPhaseModal({ projectId: activeIds[0] })}>+ Fas</button><button onClick={() => setDependencyModal(true)}>Hantera beroenden</button></>}
-        {activeIds.length === 1 && <a href={api.milestonesIcsUrl(activeIds[0])} download>Hämta kalender (.ics)</a>}
-      </div></details>
-    </div>
-    {view === 'TABLE' ? <div className="gp-table-scroll"><table className="plan-table"><thead><tr>{['Aktivitet', 'Projekt / fas', 'Start', 'Slut', 'Status', 'Klart', 'Ansvarig', 'Team', 'Budget', 'Resursbehov (h)', 'Beror på'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>
-      {tableRows.map(({ item, phase, project }) => <tr key={item.id} onDoubleClick={() => editItem(item)}><td><button className="gp-link" onClick={() => editItem(item)}>{item.is_milestone ? '◆ ' : ''}{item.name}</button></td><td>{project.name} / {phase.name}</td><td>{formatShortDate(item.start_date)}</td><td>{item.is_milestone ? '–' : formatShortDate(item.end_date)}</td><td><span className={`gp-dot ${item.status.toLowerCase()}`} /> {STATUS[item.status]}</td><td>{item.progress}%</td><td>{item.primaryAssignee}</td><td>{[...new Set((item.assignments || []).map(a => a.team_name).filter(Boolean))].join(', ') || '–'}</td><td>{(item.budget || 0).toLocaleString('sv-SE')} kr</td><td>{item.allocatedHours || 0}</td><td>{(item.dependencies || []).map(id => itemMap.get(id)?.name).filter(Boolean).join(', ') || '–'}</td></tr>)}
-    </tbody></table>{!tableRows.length && <div className="gp-empty">Inga aktiviteter matchar filtren. Välj fler alternativ eller återställ filtren.</div>}</div> : <div className="gp-stage" ref={stage} data-testid="gantt-scroll">
-      <div className="gp-grid" style={{ width: gridWidth }}>
-        <div className="gp-grid-header"><div className="gp-tree gp-tree-header" style={{ width: treeWidth }}><span className="gp-name">Aktivitet</span><span className="gp-status-space" />{COLUMNS.filter(c => columns.includes(c.id)).map(c => <span key={c.id} style={{ width: c.width }}>{c.name}</span>)}</div><div className="gp-time-header" style={{ width: timelineWidth }}>
-          <div>{viewport.topHeader.map((tick, i) => <span key={i} style={{ flex: tick.flex }}>{tick.name}</span>)}</div><div>{viewport.bottomHeader.map((tick, i) => <span key={i} style={{ flex: tick.flex }}>{tick.name}</span>)}</div>
-        </div></div>
-        <div className="gp-grid-body">
-          <div className="gp-grid-lines" style={{ left: treeWidth, width: timelineWidth }}>{viewport.bottomHeader.map((tick, i) => <span key={i} style={{ flex: tick.flex }} />)}{(() => { const c = coords({ start_date: today(), end_date: today() }); return c.isVisible && <i className="gp-today" style={{ left: `${c.leftPct}%` }} />; })()}</div>
-          <svg className="gp-dependencies" style={{ left: treeWidth, width: timelineWidth, height: rows.length * ROW_HEIGHT }} aria-hidden="true"><defs><marker id="gp-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke" /></marker></defs>
-            {projectsData.dependencies.map(dep => {
-              const a = rowMap.get(dep.predecessor_id), b = rowMap.get(dep.successor_id), pred = itemMap.get(dep.predecessor_id), succ = itemMap.get(dep.successor_id);
-              if (a === undefined || b === undefined || !pred || !succ) return null;
-              const p = coords(pred), s = coords(succ); if (!p.isVisible && !s.isVisible) return null;
-              const x1 = (p.leftPct + (pred.is_milestone ? 0 : p.widthPct)) / 100 * timelineWidth, x2 = s.leftPct / 100 * timelineWidth, y1 = a * ROW_HEIGHT + 15, y2 = b * ROW_HEIGHT + 15;
-              return <path key={dep.id} className={conflicts.some(c => c.id === dep.id) ? 'conflict' : ''} d={`M${x1},${y1} H${x1 + 12} V${y2 - 11} H${x2 - 10} V${y2} H${x2}`} markerEnd="url(#gp-arrow)" />;
-            })}
-          </svg>
-          {rows.map(row => {
-            const item = row.type === 'item' ? itemMap.get(row.id) || row.data : row.data;
-            const c = coords(row.type === 'item' ? item : coordData(item));
-            const hasConflict = conflicts.some(dep => dep.predecessor_id === row.id || dep.successor_id === row.id);
-            const title = `${item.name}\n${formatShortDate(item.start_date || item.computedStartDate)} – ${formatShortDate(item.end_date || item.computedEndDate)}${hasConflict ? '\nBeroendekonflikt' : ''}${!canEdit ? '\nLäsläge' : ''}`;
-            return <div className={`gp-row gp-row-${row.type} ${selectedId === row.id ? 'selected' : ''}`} key={row.id}>
-              <div className="gp-tree" style={{ width: treeWidth }}>
-                <div className="gp-name" style={{ paddingLeft: row.type === 'item' && level !== 'TASKS' ? 42 : row.type === 'phase' ? 22 : 6 }}>
-                  {row.type !== 'item' && <button className="gp-expander" onClick={() => toggle(row.id)} aria-label={`${collapsed.has(row.id) ? 'Expandera' : 'Fäll ihop'} ${item.name}`}>{collapsed.has(row.id) ? '›' : '⌄'}</button>}
-                  <span className={`gp-row-symbol ${row.type}`}>{row.type === 'project' ? '▰' : row.type === 'phase' ? '▱' : item.is_milestone ? '◆' : '·'}</span>
-                  <button className="gp-item-name" title={item.name} onClick={() => { setSelectedId(row.id); if (row.type === 'item') editItem(item); }} onDoubleClick={() => { if (row.type === 'phase' && canEdit) setPhaseModal({ phase: item, projectId: row.projectId }); }}>{item.name}</button>
-                </div>
-                <span className="gp-status-space"><span className={`gp-dot ${(item.status || 'GREEN').toLowerCase()}`} title={STATUS[item.status]} aria-label={STATUS[item.status]} /></span>
-                {columns.includes('dates') && <span className="gp-extra" style={{ width: 170 }}>{formatShortDate(item.start_date || item.computedStartDate)} – {formatShortDate(item.end_date || item.computedEndDate)}</span>}
-                {columns.includes('progress') && <span className="gp-extra" style={{ width: 55 }}>{item.computedProgress ?? item.progress ?? 0}%</span>}
-                {columns.includes('owner') && <span className="gp-extra" style={{ width: 95 }}>{item.primaryAssignee || item.owner_name || '–'}</span>}
-              </div>
-              <div className="gp-timeline" style={{ width: timelineWidth }}>
-                {c.isVisible && (row.type !== 'item' ? <div className={`gp-summary ${row.type}`} style={{ left: `${c.leftPct}%`, width: `${c.widthPct}%` }} title={title} /> : <div
-                  className={`gp-bar ${item.is_milestone ? 'milestone' : item.status.toLowerCase()} ${canEdit ? 'editable' : 'readonly'} ${drag?.id === item.id ? 'dragging' : ''} ${hasConflict ? 'has-conflict' : ''}`}
-                  style={{ left: `${c.leftPct}%`, width: item.is_milestone ? undefined : `max(7px, ${c.widthPct}%)` }}
-                  title={title} role="button" tabIndex={0} aria-label={`${item.is_milestone ? 'Milstolpe' : 'Aktivitet'}: ${item.name}`} aria-disabled={!canEdit || saving}
-                  data-item-id={item.id} onPointerDown={event => startDrag(event, row.data, 'move')} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={finishDrag}
-                  onClick={() => { if (!suppressClick.current) setSelectedId(item.id); }} onDoubleClick={() => editItem(row.data)} onKeyDown={event => { if (event.key === 'Enter') editItem(row.data); }}>
-                  {!item.is_milestone && <><span className="gp-progress" style={{ width: `${item.progress || 0}%` }} /><span className="gp-bar-label">{item.name}</span>{canEdit && <><span className="gp-resize start" aria-label={`Ändra start: ${item.name}`} onPointerDown={event => startDrag(event, row.data, 'start')} /><span className="gp-resize end" aria-label={`Ändra slut: ${item.name}`} onPointerDown={event => startDrag(event, row.data, 'end')} /></>}</>}
-                </div>)}
-              </div>
-            </div>;
-          })}
-          {!rows.length && <div className="gp-empty">Inga aktiviteter matchar filtren.<button className="gp-link" onClick={() => setFilters({ ...ALL_FILTERS })}>Återställ filter</button></div>}
+  useEffect(() => {
+    const cancel = event => {
+      if (event.key !== 'Escape') return;
+      setHoveredItemId(null);
+      setFocusedItemId(null);
+      if (!gesture.current) return;
+      gesture.current.dates = null;
+      gesture.current.moved = true;
+      gesture.current.cancelled = true;
+      setDrag(null);
+    };
+    document.addEventListener('keydown', cancel);
+    return () => document.removeEventListener('keydown', cancel);
+  }, []);
+
+  const resizeInteraction = (item, edge) => ({
+    onPointerDown: event => startResize(event, item, edge),
+    onPointerMove: moveDrag,
+    onPointerUp: finishDrag,
+    onPointerCancel: finishDrag,
+    onLostPointerCapture: finishDrag,
+    onClick: event => event.stopPropagation()
+  });
+
+  const itemInteraction = item => ({
+    'data-item-id': item.id,
+    role: canEdit ? 'button' : 'img',
+    tabIndex: 0,
+    'aria-label': item.is_milestone ? `Milstolpe: ${item.name}` : `Aktivitet: ${item.name}`,
+    'aria-describedby': !drag && inspectedItem?.id === item.id ? 'schedule-item-details' : undefined,
+    onPointerEnter: event => {
+      if (event.pointerType !== 'touch') setHoveredItemId(item.id);
+    },
+    onPointerLeave: event => {
+      if (event.buttons && itemPress.current?.id === item.id) itemPress.current.moved = true;
+      setHoveredItemId(null);
+    },
+    onFocus: event => {
+      if (event.currentTarget.matches(':focus-visible')) setFocusedItemId(item.id);
+    },
+    onBlur: () => setFocusedItemId(null),
+    onPointerDown: event => {
+      if (event.button === 0) itemPress.current = { id: item.id, x: event.clientX, y: event.clientY };
+    },
+    onPointerMove: event => {
+      const press = itemPress.current;
+      if (event.buttons && press?.id === item.id && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= 4) press.moved = true;
+    },
+    onClick: event => {
+      const press = itemPress.current;
+      itemPress.current = null;
+      if (!event.detail || press?.id !== item.id || !press.moved) handleEditItem(item, event);
+    },
+    onKeyDown: event => {
+      if (canEdit && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        handleEditItem(item, event);
+      }
+    }
+  });
+
+  return (
+    <div className="gantt-view-container gantt-interactive" style={{ '--row-height': `${ROW_HEIGHT}px` }}>
+      {/* Rad 1: vy, sök, projekt, filter + skapa-knappar */}
+      <div className="gantt-toolbar">
+        <div className="toolbar-left">
+          <div className="zoom-switcher" role="tablist" aria-label="Visningsläge">
+            <button
+              type="button"
+              className={`zoom-btn ${viewMode === 'GANTT' ? 'active' : ''}`}
+              onClick={() => setViewMode('GANTT')}
+              title="Visa som tidslinje"
+            >
+              <i className="fa-solid fa-chart-gantt"></i> Tidslinje
+            </button>
+            <button
+              type="button"
+              className={`zoom-btn ${viewMode === 'TABLE' ? 'active' : ''}`}
+              onClick={() => setViewMode('TABLE')}
+              title="Visa som tabell"
+            >
+              <i className="fa-solid fa-table-list"></i> Tabell
+            </button>
+          </div>
+
+          <div className="search-input-wrapper">
+            <i className="fa-solid fa-magnifying-glass"></i>
+            <input
+              type="text"
+              className="search-input"
+              placeholder="Sök aktivitet…"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="button"
+            className={`btn btn-secondary btn-compact ${filtersOpen || activeFilterCount > 0 ? 'btn-toggled' : ''}`}
+            onClick={() => setFiltersOpen((o) => !o)}
+            title="Visa fler filter"
+            aria-expanded={filtersOpen}
+          >
+            <i className="fa-solid fa-filter"></i>
+            <span>Filter</span>
+            {activeFilterCount > 0 && <span className="count-pill">{activeFilterCount}</span>}
+          </button>
+        </div>
+
+        <div className="toolbar-right">
+          {viewMode === 'GANTT' && <CheckboxFilter label="Kolumner" options={COLUMNS} values={columns} onChange={values => setColumns(values ?? COLUMNS.map(column => column.id))} align="right" />}
+          {activeProjectId && (
+            <a
+              className="btn btn-secondary btn-compact"
+              href={api.milestonesIcsUrl(activeProjectId)}
+              download
+              title="Hämta projektets milstolpar som kalenderfil (.ics)"
+            >
+              <i className="fa-solid fa-calendar-plus"></i>
+              <span>Kalender</span>
+            </a>
+          )}
+          {canEdit && <><button className="btn btn-secondary btn-compact" onClick={() => setDepModalOpen(true)} title="Koppla ihop två aktiviteter">
+            <i className="fa-solid fa-link"></i>
+            <span>Nytt beroende</span>
+          </button>
+          <button className="btn btn-secondary btn-compact" onClick={() => handleAddPhase()} title="Lägg till en fas i ett projekt">
+            <i className="fa-solid fa-layer-group"></i>
+            <span>Ny fas</span>
+          </button>
+          <button className="btn btn-primary btn-compact" onClick={() => handleAddNew(scopedProjects[0]?.phases[0]?.id)} title="Lägg till en aktivitet eller milstolpe">
+            <i className="fa-solid fa-plus"></i>
+            <span>Ny aktivitet</span>
+          </button></>}
         </div>
       </div>
-    </div>}
-    {drag && <div className={`gp-drag-info ${drag.error ? 'invalid' : ''}`} role="status">{drag.error || `${formatShortDate(drag.dates.start_date)} – ${formatShortDate(drag.dates.end_date)}`} <small>Esc avbryter · {zoom === 'DAY' || zoom === 'WEEK' ? '15 min' : '1 dag'} per steg</small></div>}
-    <footer className="gp-footer"><span>Visar {tableRows.length} av {projectsData.flatWorkItems.length} aktiviteter</span><span>{canEdit ? 'Dra för att flytta · Dra kanten för att ändra längd · Dubbelklicka för detaljer' : 'Läsläge · Du kan filtrera och spara din vy'}</span></footer>
-    {itemModal && <WorkItemModal isOpen onClose={() => setItemModal(null)} initialItem={itemModal.item} defaultPhaseId={itemModal.phaseId || filtered[0]?.phases[0]?.id} />}
-    {phaseModal && <PhaseModal isOpen onClose={() => setPhaseModal(null)} initialPhase={phaseModal.phase} defaultProjectId={phaseModal.projectId} />}
-    {dependencyModal && <DependencyModal isOpen onClose={() => setDependencyModal(false)} />}
-  </div>;
+
+      {/* Fler filter (fälls ut) */}
+      {filtersOpen && (
+        <div className="filter-bar" aria-label="Planfilter">
+          {filterGroups.map(([key, label, options]) => (
+            <CheckboxFilter
+              key={key}
+              label={label}
+              options={options}
+              values={filters[key]}
+              onChange={values => setFilters(previous => ({ ...previous, [key]: values }))}
+            />
+          ))}
+          <button type="button" className="btn-link" onClick={clearFilters} disabled={activeFilterCount === 0 && !searchQuery}>
+            <i className="fa-solid fa-xmark"></i> Rensa filter
+          </button>
+        </div>
+      )}
+
+      {preferenceError && <div className="gantt-notice" role="alert">
+        Filtervalen kunde inte sparas: {preferenceError}
+        <button type="button" className="btn-link" onClick={() => setFilters({ ...filters })}>Försök igen</button>
+      </div>}
+      {conflicts.length > 0 && <details className="gantt-notice" open={drag ? true : undefined}>
+        <summary>{conflicts.length} beroendekonflikt{conflicts.length === 1 ? '' : 'er'}</summary>
+        <ul>{conflicts.map(dep => <li key={dep.id}>{dep.successor_name} överlappar eller börjar före {dep.predecessor_name}.</li>)}</ul>
+      </details>}
+
+      {/* Rad 2: tidslinjens kontroller */}
+      {viewMode === 'GANTT' && (
+        <div className="timeline-toolbar">
+          <div className="toolbar-left">
+            <button type="button" className="btn-link" onClick={expandAll} title="Visa alla faser och aktiviteter">
+              <i className="fa-solid fa-angles-down"></i> Fäll ut alla
+            </button>
+            <button type="button" className="btn-link" onClick={collapseAll} title="Dölj aktiviteterna och visa bara faser">
+              <i className="fa-solid fa-angles-up"></i> Fäll ihop alla
+            </button>
+            <div className="plan-legend" aria-label="Förklaring">
+              <span><i className="legend-dot legend-green"></i>Grön</span>
+              <span><i className="legend-dot legend-yellow"></i>Gul</span>
+              <span><i className="legend-dot legend-red"></i>Röd</span>
+              <span><i className="legend-diamond"></i>Milstolpe</span>
+              <span><i className="legend-arrow fa-solid fa-arrow-right-long"></i>Beroende</span>
+            </div>
+          </div>
+
+          <div className="toolbar-right">
+            <div className="timeline-nav-pills" title="Bläddra i tiden">
+              <button type="button" className="timeline-nav-btn" onClick={() => shiftWindow(-1)} aria-label="Bakåt i tiden">
+                <i className="fa-solid fa-chevron-left"></i>
+              </button>
+              <span className="timeline-nav-label">{viewport.label}</span>
+              <button type="button" className="timeline-nav-btn" onClick={() => shiftWindow(1)} aria-label="Framåt i tiden">
+                <i className="fa-solid fa-chevron-right"></i>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className={`btn btn-secondary btn-compact ${isCenteredOnToday ? '' : 'btn-toggled'}`}
+              onClick={jumpToToday}
+              disabled={isCenteredOnToday}
+              title="Centrera tidslinjen på dagens datum"
+            >
+              <i className="fa-solid fa-crosshairs"></i> Idag
+            </button>
+
+            <div className="zoom-switcher" title="Zooma (även Ctrl + mushjul över tidslinjen)">
+              {Object.entries(ZOOM_LABELS).map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  className={`zoom-btn ${zoomLevel === mode ? 'active' : ''}`}
+                  onClick={() => handleZoomChange(mode)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {viewMode === 'TABLE' ? (
+        /* Tabellvy över aktiviteterna (per valt projekt) */
+        <div className="plan-table-wrapper">
+          <table className="plan-table">
+            <thead>
+              <tr>
+                <th className="pt-name">Aktivitet</th>
+                <th className="pt-date">Start</th>
+                <th className="pt-date">Slut</th>
+                <th className="pt-num">Klart</th>
+                <th className="pt-person">Ansvarig</th>
+                <th className="pt-team">Team</th>
+                <th className="pt-num">Budget</th>
+                <th className="pt-num">Resursbehov (h)</th>
+                <th className="pt-status">Status</th>
+                <th className="pt-deps">Beror på</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tableRows.length === 0 ? (
+                <tr>
+                  <td colSpan={10} className="pt-empty">
+                    Inga aktiviteter matchar filtren. Prova att rensa filtren.
+                  </td>
+                </tr>
+              ) : (
+                tableRows.map(({ project, phase, item }) => {
+                  const teams = [...new Set((item.assignments || []).map((a) => a.team_name).filter(Boolean))];
+                  const predecessors = (item.dependencies || [])
+                    .map((depId) => projectsData.flatWorkItems.find((i) => i.id === depId)?.name)
+                    .filter(Boolean);
+                  return (
+                    <tr
+                      key={item.id}
+                      title={canEdit ? 'Klicka för att redigera aktiviteten' : undefined}
+                      onClick={event => handleEditItem(item, event)}
+                    >
+                      <td className="pt-name">
+                        <span className="pt-name-cell">
+                          {item.is_milestone
+                            ? <i className="fa-solid fa-diamond table-milestone-icon" title="Milstolpe"></i>
+                            : <i className="fa-solid fa-check-circle table-task-icon"></i>}
+                          <span className="pt-name-text">
+                            <span className="pt-item-name">{item.name}</span>
+                            <span className="pt-item-phase">{project.name} / {phase.name}</span>
+                          </span>
+                        </span>
+                      </td>
+                      <td className="pt-date">{formatShortDate(item.start_date)}</td>
+                      <td className="pt-date">{item.is_milestone ? '–' : formatShortDate(item.end_date)}</td>
+                      <td className="pt-num">{item.progress || 0}%</td>
+                      <td className="pt-person">{item.primaryAssignee || '–'}</td>
+                      <td className="pt-team">{teams.length > 0 ? teams.join(', ') : '–'}</td>
+                      <td className="pt-num">{(Number(item.budget) || 0).toLocaleString('sv-SE')} kr</td>
+                      <td className="pt-num">{item.allocatedHours || 0}</td>
+                      <td className="pt-status">{getStatusBadge(item.status)}</td>
+                      <td className="pt-deps">{predecessors.length > 0 ? predecessors.join(', ') : '–'}</td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+      <div className="gantt-split-pane">
+        {/* Vänster panel: Projekt → Fas → Aktivitet */}
+        <div
+          className="gantt-tree-panel"
+          data-columns={columns.join(' ')}
+          data-timeline-overflow={innerWidthPx > containerWidth ? 'true' : undefined}
+        >
+          <div className="tree-header-row">
+            <span className="tree-header-col-name" title="Klicka på pilen för att fälla ut/ihop. Dubbelklicka på en rad för att redigera.">
+              Projekt / fas / aktivitet
+            </span>
+            <span className="tree-header-col-state">Status</span>
+            <span className="tree-header-col-dates">Period</span>
+            <span className="tree-header-col-assignee">Ansvarig</span>
+          </div>
+
+          <div className="tree-body" ref={treePanelRef} onScroll={handleTreeScroll}>
+            {visibleRows.length === 0 && (
+              <div className="tree-empty">
+                <i className="fa-solid fa-magnifying-glass"></i>
+                <p>Inga rader matchar sökningen eller filtren.</p>
+                <button type="button" className="btn btn-secondary btn-compact" onClick={clearFilters}>Rensa filter</button>
+              </div>
+            )}
+            {visibleRows.map((row) => {
+              const isSelected = selectedItemId === row.id;
+
+              if (row.type === 'project') {
+                const p = row.data;
+                return (
+                  <div
+                    key={row.id}
+                    className={`tree-row tree-row-project ${isSelected ? 'selected' : ''}`}
+                    onClick={() => setSelectedItemId(row.id)}
+                  >
+                    <span
+                      className="tree-expander"
+                      onClick={(e) => { e.stopPropagation(); toggleProject(p.id); }}
+                      title={row.isExpanded ? 'Fäll ihop' : 'Fäll ut'}
+                    >
+                      <i className={`fa-solid fa-chevron-${row.isExpanded ? 'down' : 'right'}`}></i>
+                    </span>
+                    <div className="tree-name-wrapper">
+                      <i className="fa-solid fa-folder tree-icon-project"></i>
+                      <span className="tree-name-text" title={p.name}>{p.name}</span>
+                    </div>
+                    <div className="tree-meta-state">{getStatusDot(p.status)}</div>
+                    <div className="tree-meta-dates">
+                      {formatShortDate(p.computedStartDate || p.start_date)} – {formatShortDate(p.computedEndDate || p.end_date)}
+                    </div>
+                    <div className="tree-meta-assignee">
+                      <span className="avatar" title={`Projektägare: ${p.owner_name || 'ej satt'}`}>
+                        {p.owner_avatar || '–'}
+                      </span>
+                    </div>
+                    <span className="tree-row-actions"></span>
+                  </div>
+                );
+              }
+
+              if (row.type === 'phase') {
+                const ph = row.data;
+                return (
+                  <div
+                    key={row.id}
+                    className={`tree-row tree-row-phase ${isSelected ? 'selected' : ''}`}
+                    onClick={() => setSelectedItemId(row.id)}
+                    onDoubleClick={(e) => handleEditPhase(ph, row.projectId, e)}
+                  >
+                    <span className="tree-indent-1"></span>
+                    <span
+                      className="tree-expander"
+                      onClick={(e) => { e.stopPropagation(); togglePhase(ph.id); }}
+                      title={row.isExpanded ? 'Fäll ihop' : 'Fäll ut'}
+                    >
+                      <i className={`fa-solid fa-chevron-${row.isExpanded ? 'down' : 'right'}`}></i>
+                    </span>
+                    <div className="tree-name-wrapper">
+                      <i className="fa-solid fa-layer-group tree-icon-phase"></i>
+                      <span className="tree-name-text" title={ph.name}>{ph.name}</span>
+                    </div>
+                    <div className="tree-meta-state">{getStatusDot(ph.status)}</div>
+                    <div className="tree-meta-dates">
+                      {formatShortDate(ph.computedStartDate || ph.start_date)} – {formatShortDate(ph.computedEndDate || ph.end_date)}
+                    </div>
+                    <div className="tree-meta-assignee">
+                      <span className="tree-count" title={`${ph.workItemsCount || 0} aktiviteter i fasen`}>
+                        {ph.workItemsCount || 0} st
+                      </span>
+                    </div>
+                    {canEdit && <span className="tree-row-actions">
+                      <button type="button" className="tree-row-action" title="Lägg till aktivitet i fasen" onClick={(e) => { e.stopPropagation(); handleAddNew(ph.id); }}>
+                        <i className="fa-solid fa-plus"></i>
+                      </button>
+                      <button type="button" className="tree-row-action" title="Redigera fas" onClick={(e) => handleEditPhase(ph, row.projectId, e)}>
+                        <i className="fa-solid fa-pen"></i>
+                      </button>
+                    </span>}
+                  </div>
+                );
+              }
+
+              const item = row.data;
+              return (
+                <div
+                  key={row.id}
+                  className={`tree-row tree-row-item ${isSelected ? 'selected' : ''}`}
+                  onClick={() => setSelectedItemId(row.id)}
+                  onDoubleClick={(e) => handleEditItem(item, e)}
+                >
+                  <span className="tree-indent-2"></span>
+                  <div className="tree-name-wrapper">
+                    <i
+                      className={`fa-solid ${item.is_milestone ? 'fa-diamond tree-icon-milestone' : 'fa-circle-check tree-icon-item'}`}
+                      title={item.is_milestone ? 'Milstolpe' : 'Aktivitet'}
+                    ></i>
+                    <span className="tree-name-text" title={item.name}>{item.name}</span>
+                  </div>
+                  <div className="tree-meta-state">{getStatusDot(item.status)}</div>
+                  <div className="tree-meta-dates">
+                    {item.is_milestone
+                      ? formatShortDate(item.start_date)
+                      : `${formatShortDate(item.start_date)} – ${formatShortDate(item.end_date)}`}
+                  </div>
+                  <div className="tree-meta-assignee">
+                    {item.primaryAssignee ? (
+                      <span className="avatar" title={`Ansvarig: ${item.primaryAssignee}`}>{item.avatar || '?'}</span>
+                    ) : (
+                      <span className="tree-count" title="Ingen ansvarig ännu">–</span>
+                    )}
+                  </div>
+                  {canEdit && <span className="tree-row-actions">
+                    <button type="button" className="tree-row-action" title="Redigera" onClick={(e) => handleEditItem(item, e)}>
+                      <i className="fa-solid fa-pen"></i>
+                    </button>
+                    <button type="button" className="tree-row-action tree-row-action-danger" title="Ta bort" onClick={(e) => { e.stopPropagation(); handleDeleteItem(item); }}>
+                      <i className="fa-solid fa-trash-can"></i>
+                    </button>
+                  </span>}
+                </div>
+              );
+            })}
+          </div>
+
+        </div>
+
+        {/* Right Timeline Canvas Panel - horizontal scrolling when zoomed into granular modes */}
+        <div className={`gantt-timeline-panel ${fine ? 'gantt-timeline-hourly' : ''}`} ref={timelinePanelRef} onScroll={handleTimelineScroll}>
+          <div className="timeline-inner-container" style={{ width: innerWidthPx ? `${innerWidthPx}px` : '100%' }}>
+            {/* Dynamic Header based on active Zoom Level */}
+            <div className="timeline-header">
+              <div className="timeline-header-top">
+                {viewport.topHeader.map((th, idx) => (
+                  <div key={idx} className="timeline-header-top-cell" style={{ flex: th.flex }}>
+                    {th.name}
+                  </div>
+                ))}
+              </div>
+              <div className="timeline-header-bottom">
+                {viewport.bottomHeader.map((bh, idx) => (
+                  <div key={idx} className={`timeline-header-bottom-cell ${bh.current ? 'is-current' : ''}`} style={{ flex: bh.flex }}>
+                    <span>{bh.name}</span>
+                    {bh.sub && <span style={{ fontSize: '8px', opacity: 0.7 }}>{bh.sub}</span>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Background Grid Lines & Today Marker */}
+            <div className="timeline-grid-lines">
+              {viewport.bottomHeader.map((bh, idx) => (
+                <div key={idx} className={`grid-column-cell ${bh.current ? 'grid-column-current' : ''}`} style={{ flex: bh.flex }}></div>
+              ))}
+              {todayCoords.isVisible && (
+                <div className="today-marker" style={{ left: `${todayCoords.centerPct}%` }}></div>
+              )}
+            </div>
+
+            {/* SVG Dependency Lines */}
+            <svg className="gantt-svg-overlay">
+              <defs>
+                <marker
+                  id="arrow"
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
+                </marker>
+              </defs>
+              {dependencyLines.map((line) => {
+                const pathD = `M ${line.startX} ${line.startY} C ${line.startX + 24} ${line.startY}, ${
+                  line.endX - 24
+                } ${line.endY}, ${line.endX} ${line.endY}`;
+                return (
+                  <path
+                    key={line.id}
+                    d={pathD}
+                    className={`dependency-line ${conflictIds.has(line.id) ? 'dependency-conflict' : ''}`}
+                    markerEnd="url(#arrow)"
+                  />
+                );
+              })}
+            </svg>
+
+            {/* Timeline Rows */}
+            <div className="timeline-rows-container">
+              {visibleRows.map((row) => {
+                if (row.type === 'project') {
+                  const p = row.data;
+                  const coords = calculateFitCoordinates(
+                    p.computedStartDate || p.start_date,
+                    p.computedEndDate || p.end_date,
+                    viewport.startDate,
+                    viewport.totalDays
+                  );
+
+                  if (!coords.isVisible) {
+                    return <div key={row.id} className="timeline-row"></div>;
+                  }
+
+                  return (
+                    <div key={row.id} className="timeline-row">
+                      <div
+                        className="gantt-bracket-project"
+                        style={{
+                          left: `${coords.leftPct}%`,
+                          width: `${coords.widthPct}%`,
+                          top: '8px'
+                        }}
+                        title={`${p.name}\nStatus: ${STATUS_LABELS[normalizeStatus(p.status)]}\nKlart: ${p.computedProgress || 0}%`}
+                      ></div>
+                    </div>
+                  );
+                }
+
+                if (row.type === 'phase') {
+                  const ph = row.data;
+                  const coords = calculateFitCoordinates(
+                    ph.computedStartDate || ph.start_date,
+                    ph.computedEndDate || ph.end_date,
+                    viewport.startDate,
+                    viewport.totalDays
+                  );
+
+                  if (!coords.isVisible) {
+                    return <div key={row.id} className="timeline-row"></div>;
+                  }
+
+                  return (
+                    <div key={row.id} className="timeline-row">
+                      <div
+                        className="gantt-bracket-phase"
+                        style={{
+                          left: `${coords.leftPct}%`,
+                          width: `${coords.widthPct}%`,
+                          top: '10px'
+                        }}
+                        title={`${ph.name}\nStatus: ${STATUS_LABELS[normalizeStatus(ph.status)]}\nKlart: ${ph.computedProgress || 0}%`}
+                      ></div>
+                    </div>
+                  );
+                }
+
+                // Work item bar or milestone diamond
+                const item = itemMap.get(row.id) || row.data;
+                const dragging = drag?.id === item.id;
+                const hasConflict = conflictedItems.has(item.id);
+                const dragClasses = `${canEdit ? 'schedule-editable' : 'schedule-readonly'} ${dragging ? 'schedule-dragging' : ''} ${hasConflict ? 'schedule-conflict' : ''}`;
+                const coords = calculateFitCoordinates(
+                  item.start_date,
+                  item.end_date,
+                  viewport.startDate,
+                  viewport.totalDays
+                );
+
+                if (!coords.isVisible && !dragging) {
+                  return <div key={row.id} className="timeline-row"></div>;
+                }
+
+                if (item.is_milestone) {
+                  return (
+                    <div key={row.id} className="timeline-row">
+                      <div
+                        className={`gantt-milestone-diamond ${getMilestoneClass()} ${dragClasses}`}
+                        style={{
+                          left: `calc(${coords.leftPct}% - 8px)`,
+                          top: '7px'
+                        }}
+                        {...itemInteraction(row.data)}
+                      ></div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div key={row.id} className="timeline-row">
+                    <div
+                      className={`gantt-bar-item ${getStatusBarClass(item.status)} ${dragClasses}`}
+                      style={{
+                        left: `${coords.leftPct}%`,
+                        width: `max(8px, ${coords.widthPct}%)`,
+                        top: '5px'
+                      }}
+                      {...itemInteraction(row.data)}
+                    >
+                      <div className="gantt-bar-progress" style={{ width: `${item.progress}%` }}></div>
+                      <span className="gantt-bar-label">{item.name}</span>
+                      {canEdit && <>
+                        <span className="schedule-handle schedule-handle-start" {...resizeInteraction(row.data, 'start')} />
+                        <span className="schedule-handle schedule-handle-end" {...resizeInteraction(row.data, 'end')} />
+                      </>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+      )}
+
+      {drag ? <div className={`schedule-preview ${drag.error ? 'schedule-preview-error' : ''}`} role="status">
+        {drag.error || `${formatShortDate(drag.dates.start_date)} – ${formatShortDate(drag.dates.end_date)}`}
+        <small>Esc avbryter · {fine ? '15 min' : '1 dag'} per steg</small>
+      </div> : inspectedItem && <div className="schedule-preview schedule-item-details" id="schedule-item-details" role="tooltip">
+        <strong>{inspectedItem.name}</strong>
+        <div>Status: {STATUS_LABELS[normalizeStatus(inspectedItem.status)]}</div>
+        <div>{inspectedItem.is_milestone ? 'Datum' : 'Period'}: {formatShortDate(inspectedItem.start_date)}
+          {!inspectedItem.is_milestone && ` – ${formatShortDate(inspectedItem.end_date)}`}
+        </div>
+        {!inspectedItem.is_milestone && <div>Klart: {inspectedItem.progress ?? 0} %</div>}
+        <div>Ansvarig: {inspectedItem.primaryAssignee || '–'}</div>
+        {canEdit && <small>Klicka för att redigera</small>}
+      </div>}
+      <footer className="gantt-footer">
+        <span>Visar {tableRows.length} av {projectsData.flatWorkItems.length} aktiviteter</span>
+        <span role="status">{canEdit ? saveState || 'Dra i kanten för att ändra start eller slut' : 'Läsläge · Du kan filtrera och spara din vy'}</span>
+      </footer>
+
+      {/* Modal */}
+      <WorkItemModal
+        isOpen={modalOpen}
+        onClose={() => setModalOpen(false)}
+        initialItem={editingItem}
+        defaultPhaseId={selectedPhaseId}
+      />
+
+      <PhaseModal
+        isOpen={phaseModalOpen}
+        onClose={() => setPhaseModalOpen(false)}
+        initialPhase={editingPhase}
+        defaultProjectId={defaultProjectId}
+      />
+
+      <DependencyModal
+        isOpen={depModalOpen}
+        onClose={() => setDepModalOpen(false)}
+      />
+    </div>
+  );
 }

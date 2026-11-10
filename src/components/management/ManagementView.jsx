@@ -22,7 +22,7 @@ const toDateStr = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function ManagementView() {
-  const { projectsData, capacityData, decisions, selectedProjectId, setCurrentView, refreshAll, addToast } = useApp();
+  const { projectsData, capacityData, decisions, selectedProjectId, setCurrentView, refreshAll, addToast, canEdit } = useApp();
   const [decisionModal, setDecisionModal] = useState(null); // null | { mode: 'create' } | { mode: 'edit', decision }
   const [riskData, setRiskData] = useState({ risks: [], issues: [] });
   const [shareLink, setShareLink] = useState(null); // Genererad share-länk (read-only)
@@ -239,16 +239,16 @@ export default function ManagementView() {
           </span>
         </div>
         <div className="mgmt-header-actions">
-          {selectedProjectId && (
+          {canEdit && selectedProjectId && (
             <button type="button" className="btn btn-secondary" onClick={handleShare} disabled={shareBusy}>
               <i className={`fa-solid ${shareBusy ? 'fa-spinner fa-spin' : 'fa-link'}`}></i>
               <span>{shareBusy ? 'Skapar länk…' : 'Dela projekt'}</span>
             </button>
           )}
-          <button type="button" className="btn btn-secondary" onClick={() => setDecisionModal({ mode: 'create' })}>
+          {canEdit && <button type="button" className="btn btn-secondary" onClick={() => setDecisionModal({ mode: 'create' })}>
             <i className="fa-solid fa-file-signature"></i>
             <span>Logga beslut</span>
-          </button>
+          </button>}
           <button type="button" className="btn btn-primary" onClick={() => setCurrentView('presentation')}>
             <i className="fa-solid fa-display"></i>
             <span>Starta presentation</span>
@@ -485,7 +485,7 @@ export default function ManagementView() {
                       </span>
                     </td>
                     <td>
-                      <div className="table-actions">
+                      {canEdit && <div className="table-actions">
                         <button
                           type="button"
                           className="btn-icon"
@@ -502,7 +502,7 @@ export default function ManagementView() {
                         >
                           <i className="fa-solid fa-trash-can"></i>
                         </button>
-                      </div>
+                      </div>}
                     </td>
                   </tr>
                 ))

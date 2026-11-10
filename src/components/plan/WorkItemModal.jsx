@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../../services/api.js';
-import { isDateOnly, wallTime, localToIso, validSchedule } from '../../../shared/schedule.js';
+import { isDateOnly, localToIso, validSchedule, wallTime } from '../../../shared/schedule.js';
 import { useApp } from '../../context/AppContext.jsx';
 
 // Dynamic defaults anchored to the current date (no hardcoded years)
@@ -46,10 +46,12 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
       setName(initialItem.name || '');
       setDescription(initialItem.description || '');
       setPhaseId(initialItem.phase_id || defaultPhaseId || '');
-      const hasTime = !isDateOnly(initialItem.start_date);
+      const start = initialItem.start_date || nextMonthStart();
+      const end = initialItem.end_date || lastDayOf(start);
+      const hasTime = !isDateOnly(start);
       setTimed(hasTime);
-      setStartDate(hasTime ? wallTime(initialItem.start_date).slice(0, 16) : initialItem.start_date);
-      setEndDate(hasTime ? wallTime(initialItem.end_date).slice(0, 16) : initialItem.end_date);
+      setStartDate(hasTime ? wallTime(start).slice(0, 16) : start);
+      setEndDate(hasTime ? wallTime(end).slice(0, 16) : end);
       setProgress(initialItem.progress || 0);
       setStatus(normalizeStatus(initialItem.status));
       setIsMilestone(Boolean(initialItem.is_milestone));
@@ -145,6 +147,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
         assignments,
         dependencies
       };
+
       const scheduleError = validSchedule(payload.start_date, payload.end_date, isMilestone);
       if (scheduleError) throw new Error(scheduleError);
 
@@ -251,12 +254,15 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
               </div>
             </div>
 
-            <label className="gp-time-toggle"><input type="checkbox" checked={timed} onChange={e => {
-              const enabled = e.target.checked;
-              setTimed(enabled);
-              setStartDate(value => enabled ? `${value.slice(0, 10)}T09:00` : value.slice(0, 10));
-              setEndDate(value => enabled ? `${value.slice(0, 10)}T17:00` : value.slice(0, 10));
-            }} />Ange klockslag <small>Europe/Stockholm · annars heldag</small></label>
+            <label className="gp-time-toggle">
+              <input type="checkbox" checked={timed} onChange={event => {
+                const enabled = event.target.checked;
+                setTimed(enabled);
+                setStartDate(value => enabled && value ? `${value.slice(0, 10)}T09:00` : value.slice(0, 10));
+                setEndDate(value => enabled && value ? `${value.slice(0, 10)}T17:00` : value.slice(0, 10));
+              }} />
+              Ange klockslag <small>Europe/Stockholm · annars heldag</small>
+            </label>
 
             <div className="form-row">
               <div className="form-group">
