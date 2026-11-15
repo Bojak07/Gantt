@@ -27,7 +27,7 @@ function barClass(status) {
 }
 
 export default function PresentationView() {
-  const { projectsData, hierarchyData, capacityData, selectedProjectId, setSelectedProjectId } = useApp();
+  const { projectsData, hierarchyData, capacityData, selectedProjectId, setSelectedProjectId, formatMoney, formatMoneyCompact } = useApp();
   const [sectionIdx, setSectionIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [showTasks, setShowTasks] = useState(true);
@@ -202,7 +202,7 @@ export default function PresentationView() {
             </div>
             <div className="presentation-kpi-row">
               <div className="presentation-kpi-item">
-                <span className="presentation-kpi-num">{Math.round(totalBudget / 1000).toLocaleString('sv-SE')} tkr</span>
+                <span className="presentation-kpi-num">{formatMoneyCompact(totalBudget)}</span>
                 <span className="presentation-kpi-label">Total budget</span>
               </div>
               <div className="presentation-kpi-item">
@@ -275,7 +275,7 @@ export default function PresentationView() {
                     <td><StatusBadge status={p.status} /></td>
                     <td>{p.phase || '–'}</td>
                     <td>{p.progress ?? p.computedProgress ?? 0}%</td>
-                    <td>{(Number(p.totalBudget) || Number(p.budget) || 0).toLocaleString('sv-SE')} kr</td>
+                    <td>{formatMoney(Number(p.totalBudget) || Number(p.budget) || 0)}</td>
                     <td>{describeNextMilestone(p.nextMilestone, '–')}</td>
                   </tr>
                 ))}

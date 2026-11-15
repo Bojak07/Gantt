@@ -7,6 +7,8 @@ services:
     environment:
       - PORT=3001
       - COOKIE_SECURE=${COOKIE_SECURE:-false}
+      - FX_USD_SEK=${FX_USD_SEK:-10.50}
+      - FX_USD_EUR=${FX_USD_EUR:-0.88}
     volumes:
       # SQLite-filen (WAL) persists mellan omstarter
       - ./server/db:/app/server/db

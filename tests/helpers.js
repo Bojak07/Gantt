@@ -1,14 +1,35 @@
-import { randomBytes, createHash } from 'node:crypto';
-import { getDatabase } from '../server/db/database.js';
-import { createUser, initAuth } from '../server/routes/auth.js';
-let cookie;
-export async function authenticatedFetch(url, options = {}) {
-  if (!cookie) {
-    const db = getDatabase(); initAuth(db);
-    const user = createUser({ username: `test-${randomBytes(6).toString('hex')}`, name: 'Test admin', password: randomBytes(20).toString('hex'), role: 'ADMIN' });
-    const token = randomBytes(32).toString('hex');
-    db.prepare('INSERT INTO app_sessions (token_hash, user_id, expires) VALUES (?, ?, ?)').run(createHash('sha256').update(token).digest('hex'), user.id, Date.now() + 60000);
-    cookie = `planning_session=${token}`;
-  }
+// Test-hjälp: loggar in som seedade demo-användare (se server/db/seed.js)
+// och hämtar med deras session-cookie. Varje roll cachas efter första inloggningen.
+const DEMO_USERS = {
+  VD: { username: 'vd1', password: 'vd123' },
+  CHEF: { username: 'chef', password: 'chef123' },
+  PROJEKTLEDARE: { username: 'pl1', password: 'pl123' },
+  SALJARE: { username: 'saljare', password: 'saljare123' }
+};
+
+let BASE_URL = null;
+export function setBaseUrl(url) { BASE_URL = url; }
+
+const cookies = {};
+
+async function loginAs(role) {
+  if (cookies[role]) return cookies[role];
+  const res = await globalThis.fetch(`${BASE_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ProjectPlanningHub' },
+    body: JSON.stringify(DEMO_USERS[role])
+  });
+  if (!res.ok) throw new Error(`Login failed for ${role}: ${res.status} ${await res.text()}`);
+  const match = (res.headers.get('set-cookie') || '').match(/planning_session=[^;]+/);
+  if (!match) throw new Error(`No session cookie for ${role}`);
+  cookies[role] = match[0];
+  return cookies[role];
+}
+
+export async function fetchAs(role, url, options = {}) {
+  const cookie = await loginAs(role);
   return globalThis.fetch(url, { ...options, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'ProjectPlanningHub', Cookie: cookie, ...options.headers } });
 }
+
+// Bakhållande alias: VD har tillgång till allt.
+export const authenticatedFetch = (url, options) => fetchAs('VD', url, options);

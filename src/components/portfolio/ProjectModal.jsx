@@ -167,7 +167,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
               </div>
 
               <div className="form-group">
-                <label className="form-label">Budget (kr)</label>
+                <label className="form-label">Budget (USD)</label>
                 <input
                   type="number"
                   min="0"

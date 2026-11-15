@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
 import { calculateMonthlyDemandForAssignment, getDynamicMonthlyCapacity, getWorkingDaysInMonth } from '../services/calculations.js';
+import { can, guard } from '../services/permissions.js';
 
 const router = Router();
 
@@ -14,6 +15,9 @@ const MONTHS = Array.from({ length: 12 }, (_, i) =>
 router.get('/matrix', (req, res) => {
   try {
     const db = getDatabase();
+    if (!can(req.user.role, 'capacity.view')) {
+      return res.status(403).json({ error: 'Din roll tillåter inte att visa resurskapacitet.' });
+    }
 
     const people = db.prepare(`
       SELECT p.*, t.name as team_name, t.code as team_code, tr.id as tribe_id, tr.name as tribe_name, tr.code as tribe_code, d.id as domain_id, d.name as domain_name, d.code as domain_code
@@ -234,6 +238,9 @@ router.get('/matrix', (req, res) => {
 router.get('/records', (req, res) => {
   try {
     const db = getDatabase();
+    if (!can(req.user.role, 'capacity.view')) {
+      return res.status(403).json({ error: 'Din roll tillåter inte att visa resurskapacitet.' });
+    }
     const records = db.prepare('SELECT * FROM capacity_records ORDER BY year_month ASC').all();
     res.json(records);
   } catch (err) {
@@ -244,6 +251,7 @@ router.get('/records', (req, res) => {
 // Upsert capacity record
 router.post('/records', (req, res) => {
   try {
+    if (!guard(req, res, 'capacity.edit')) return;
     const { person_id, year_month, capacity_hours, notes } = req.body;
     if (!person_id || !year_month || capacity_hours === undefined) {
       return res.status(400).json({ error: 'person_id, year_month, and capacity_hours are required.' });

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
+import { guard, visibleProjectIds } from '../services/permissions.js';
 
 const router = Router();
 
@@ -19,6 +20,8 @@ function validateStatus(value, fallback) {
 router.get('/projects/:id/risks', (req, res) => {
   try {
     const db = getDatabase();
+    const visible = visibleProjectIds(db, req.user);
+    if (visible !== null && !visible.includes(req.params.id)) return res.status(404).json({ error: 'Projektet hittades inte.' });
     const rows = db.prepare(`
       SELECT r.*, pe.name as owner_name
       FROM risks r
@@ -41,6 +44,7 @@ router.post('/projects/:id/risks', (req, res) => {
     const db = getDatabase();
     const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(req.params.id);
     if (!project) return res.status(404).json({ error: 'Projektet hittades inte.' });
+    if (!guard(req, res, 'risk.create', req.params.id)) return;
 
     const { title, description, likelihood, impact, owner_id } = req.body;
     if (!title) return res.status(400).json({ error: 'Titel är obligatorisk.' });
@@ -67,6 +71,7 @@ router.put('/risks/:id', (req, res) => {
     const db = getDatabase();
     const existing = db.prepare('SELECT * FROM risks WHERE id = ?').get(id);
     if (!existing) return res.status(404).json({ error: 'Risken hittades inte.' });
+    if (!guard(req, res, 'risk.update', existing.project_id)) return;
 
     const { title, description, likelihood, impact, status, owner_id } = req.body;
     db.prepare(`
@@ -104,6 +109,7 @@ router.delete('/risks/:id', (req, res) => {
     const db = getDatabase();
     const existing = db.prepare('SELECT project_id FROM risks WHERE id = ?').get(id);
     if (!existing) return res.status(404).json({ error: 'Risken hittades inte.' });
+    if (!guard(req, res, 'risk.delete', existing.project_id)) return;
     db.prepare('DELETE FROM risks WHERE id = ?').run(id);
     db.prepare("UPDATE projects SET updated_at = datetime('now') WHERE id = ?").run(existing.project_id);
     logChange(db, 'RISK', id, 'DELETE', '');

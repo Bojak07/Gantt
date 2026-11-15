@@ -36,7 +36,7 @@ function utilizationClass(pct) {
 }
 
 export default function ResourcesView() {
-  const { capacityData, hierarchyData, refreshAll, addToast, canEdit } = useApp();
+  const { capacityData, hierarchyData, refreshAll, addToast, canManageResources: canEdit } = useApp();
   const [viewMode, setViewMode] = useState('people'); // 'people', 'squads', 'chart'
   const [selectedDomain, setSelectedDomain] = useState('ALL');
   const [selectedTribe, setSelectedTribe] = useState('ALL');

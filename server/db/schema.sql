@@ -1,4 +1,4 @@
--- ZupaViz Database Schema for SQLite
+    -- ZupaViz Database Schema for SQLite
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS domains (
@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS projects (
   start_date TEXT,
   end_date TEXT,
   owner_id TEXT,
+  owner_account_id TEXT,
   budget REAL DEFAULT 0.0,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now')),
@@ -79,6 +80,7 @@ CREATE TABLE IF NOT EXISTS work_items (
   progress INTEGER DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'GREEN',
   is_milestone INTEGER DEFAULT 0,
+  milestone_status TEXT DEFAULT 'NOT_STARTED',
   priority TEXT DEFAULT 'MEDIUM',
   budget REAL DEFAULT 0.0,
   created_at TEXT DEFAULT (datetime('now')),

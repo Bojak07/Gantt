@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import AccountPanel, { ROLE_NAMES } from './AccountPanel.jsx';
+import SettingsPanel from './SettingsPanel.jsx';
 
 const NAV_ITEMS = [
-  { id: 'portfolio', label: 'Portfölj', icon: 'fa-table-cells-large', hint: 'Alla projekt i översikt' },
-  { id: 'plan', label: 'Plan', icon: 'fa-chart-gantt', hint: 'Tidslinje med faser, aktiviteter och milstolpar' },
-  { id: 'resources', label: 'Resurser', icon: 'fa-users', hint: 'Personer, team och beläggning' },
-  { id: 'management', label: 'Management', icon: 'fa-gauge-high', hint: 'Status, risker och beslut' },
-  { id: 'presentation', label: 'Presentation', icon: 'fa-display', hint: 'Visa läget för andra' }
+  { id: 'portfolio', label: 'Portfölj', icon: 'fa-table-cells-large', hint: 'Alla projekt i översikt', roles: ['VD', 'CHEF', 'PROJEKTLEDARE', 'SALJARE'] },
+  { id: 'plan', label: 'Plan', icon: 'fa-chart-gantt', hint: 'Tidslinje med faser, aktiviteter och milstolpar', roles: ['VD', 'CHEF', 'PROJEKTLEDARE', 'SALJARE'] },
+  { id: 'resources', label: 'Resurser', icon: 'fa-users', hint: 'Personer, team och beläggning', roles: ['VD', 'CHEF'] },
+  { id: 'management', label: 'Management', icon: 'fa-gauge-high', hint: 'Status, risker och beslut', roles: ['VD', 'CHEF', 'PROJEKTLEDARE'] }
 ];
 
 export default function Header() {
@@ -21,10 +21,11 @@ export default function Header() {
     selectedProjectId,
     setSelectedProjectId,
     user,
-    canEdit
+    canResetDemo
   } = useApp();
   const [resetting, setResetting] = useState(false);
   const [accountsOpen, setAccountsOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const handleReset = async () => {
     if (window.confirm('Vill du återställa all demodata? Dina ändringar försvinner.')) {
@@ -47,7 +48,7 @@ export default function Header() {
         </button>
 
         <nav className="nav-tabs" role="tablist" aria-label="Huvudvyer">
-          {NAV_ITEMS.map((item) => (
+          {NAV_ITEMS.filter((item) => item.roles.includes(user?.role)).map((item) => (
             <button
               key={item.id}
               type="button"
@@ -92,7 +93,16 @@ export default function Header() {
           <i className={`fa-solid fa-arrows-rotate ${loading ? 'fa-spin' : ''}`}></i>
         </button>
 
-        {canEdit && <button
+        <button
+          className="btn-icon"
+          onClick={() => setSettingsOpen(true)}
+          title="Inställningar (accentfärg)"
+          aria-label="Inställningar"
+        >
+          <i className="fa-solid fa-gear"></i>
+        </button>
+
+        {canResetDemo && <button
           className="btn-link"
           onClick={handleReset}
           disabled={resetting || loading}
@@ -105,6 +115,7 @@ export default function Header() {
           <i className="fa-solid fa-circle-user" aria-hidden="true"></i> Konto
         </button>
         {accountsOpen && <AccountPanel onClose={() => setAccountsOpen(false)} />}
+        {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       </div>
     </header>
   );

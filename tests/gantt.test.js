@@ -29,11 +29,15 @@ before(async () => {
   assert.match(setup.headers.get('set-cookie'), /HttpOnly/);
   assert.match(setup.headers.get('set-cookie'), /SameSite=Strict/);
   admin = setup.headers.get('set-cookie').split(';')[0];
-  for (const [username, role] of [['editor-gantt', 'EDITOR'], ['viewer-gantt', 'VIEWER']]) {
-    assert.equal((await request('/auth/users', 'POST', { username, role, password, name: role })).status, 201);
-  }
+  const editorUser = await (await request('/auth/users', 'POST', { username: 'editor-gantt', role: 'CHEF', password, name: 'CHEF' })).json();
+  const viewerUser = await (await request('/auth/users', 'POST', { username: 'viewer-gantt', role: 'SALJARE', password, name: 'SALJARE' })).json();
+  assert.equal(editorUser.role, 'CHEF');
+  assert.equal(viewerUser.role, 'SALJARE');
+  // Seed-projekten ägs av raderade seed-användare; omfördela ägandet så testanvändarna ser dem.
+  db.prepare('UPDATE projects SET owner_account_id = ? WHERE id IN (?, ?)').run(editorUser.id, 'proj-1', 'proj-2');
+  db.prepare('UPDATE projects SET owner_account_id = ? WHERE id = ?').run(viewerUser.id, 'proj-4');
   editor = await login('editor-gantt'); viewer = await login('viewer-gantt');
-  phaseId = (await (await request('/projects')).json()).flatPhases[0].id;
+  phaseId = (await (await request('/projects', 'GET', undefined, editor)).json()).flatPhases[0].id;
 });
 after(async () => { if (server) await new Promise(resolve => server.close(resolve)); });
 
@@ -98,7 +102,7 @@ test('Anonymous requests cannot read private projects or edit; setup cannot be c
 test('Viewer cannot drag via PATCH, bypass via PUT, create tasks or manage accounts', async () => {
   const bundle = await (await request('/projects', 'GET', undefined, viewer)).json();
   const item = bundle.flatWorkItems[0];
-  for (const [route, method, body] of [[`/projects/work-items/${item.id}/schedule`, 'PATCH', {}], [`/projects/work-items/${item.id}`, 'PUT', { name: 'forbidden' }], ['/projects/work-items', 'POST', {}], ['/auth/users', 'POST', { name: 'forbidden' }]]) {
+  for (const [route, method, body] of [[`/projects/work-items/${item.id}/schedule`, 'PATCH', {}], [`/projects/work-items/${item.id}`, 'PUT', { name: 'forbidden' }], ['/projects/work-items', 'POST', { phase_id: item.phase_id, name: 'forbidden', start_date: '2026-01-01', end_date: '2026-01-02' }], ['/auth/users', 'POST', { name: 'forbidden' }]]) {
     assert.equal((await request(route, method, body, viewer)).status, 403);
   }
   assert.equal((await request('/auth/users', 'GET', undefined, viewer)).status, 403);
@@ -138,10 +142,10 @@ test('Schedule changes persist, validate ranges, report conflicts in both direct
 test('Freely chosen passwords work; sessions cannot be forged and logout invalidates them', async () => {
   for (const [index, chosenPassword] of ['a', 'å 🔒', 'x'.repeat(300)].entries()) {
     const username = `free-password-${index}`;
-    assert.equal((await request('/auth/users', 'POST', { username, name: 'Valfritt lösenord', password: chosenPassword, role: 'VIEWER' })).status, 201);
+    assert.equal((await request('/auth/users', 'POST', { username, name: 'Valfritt lösenord', password: chosenPassword, role: 'SALJARE' })).status, 201);
     assert.equal((await request('/auth/login', 'POST', { username, password: chosenPassword }, null)).status, 200);
   }
-  assert.equal((await request('/auth/users', 'POST', { username: 'empty-password', name: 'Tomt', password: '', role: 'VIEWER' })).status, 400);
+  assert.equal((await request('/auth/users', 'POST', { username: 'empty-password', name: 'Tomt', password: '', role: 'SALJARE' })).status, 400);
   assert.equal((await request('/projects', 'GET', undefined, `planning_session=${'a'.repeat(64)}`)).status, 401);
   const own = await login('editor-gantt');
   assert.equal((await request('/auth/logout', 'POST', {}, own)).status, 200);

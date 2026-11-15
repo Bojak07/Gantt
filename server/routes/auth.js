@@ -8,23 +8,51 @@ const digest = token => createHash('sha256').update(token).digest('hex');
 const publicUser = user => user && ({ id: user.id, name: user.name, username: user.username, role: user.role });
 const attempts = new Map();
 
+const ROLE_MIGRATION = { ADMIN: 'VD', EDITOR: 'CHEF', VIEWER: 'SALJARE' };
+
 export function initAuth(db = getDatabase()) {
   db.exec(`CREATE TABLE IF NOT EXISTS app_users (
     id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
-    password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('ADMIN','EDITOR','VIEWER')),
+    password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('VD','CHEF','PROJEKTLEDARE','SALJARE')),
     preferences TEXT NOT NULL DEFAULT '{}'
   );
   CREATE TABLE IF NOT EXISTS app_sessions (
     token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES app_users(id) ON DELETE CASCADE,
     expires INTEGER NOT NULL
   );`);
+  migrateRoles(db);
 }
 
-export function createUser({ username, name, password, role = 'VIEWER' }, db = getDatabase()) {
+// Idempotent migration: gamla DB-filer har CHECK(role IN ('ADMIN','EDITOR','VIEWER')).
+// Detekteras via sqlite_master; rader bevaras med rollmappning ADMIN→VD, EDITOR→CHEF, VIEWER→SALJARE.
+function migrateRoles(db) {
+  const table = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'app_users'").get();
+  if (!table || !/ADMIN/.test(table.sql)) return;
+  db.exec('PRAGMA foreign_keys = OFF;');
+  try {
+    db.exec(`
+      CREATE TABLE app_users_new (
+        id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, name TEXT NOT NULL,
+        password_hash TEXT NOT NULL, salt TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('VD','CHEF','PROJEKTLEDARE','SALJARE')),
+        preferences TEXT NOT NULL DEFAULT '{}'
+      );
+      INSERT INTO app_users_new (id, username, name, password_hash, salt, role, preferences)
+        SELECT id, username, name, password_hash, salt,
+          CASE role WHEN 'ADMIN' THEN 'VD' WHEN 'EDITOR' THEN 'CHEF' WHEN 'VIEWER' THEN 'SALJARE' ELSE role END,
+          preferences FROM app_users;
+      DROP TABLE app_users;
+      ALTER TABLE app_users_new RENAME TO app_users;
+    `);
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON;');
+  }
+}
+
+export function createUser({ username, name, password, role = 'SALJARE' }, db = getDatabase()) {
   if (typeof username !== 'string' || !/^[\w.@+-]{3,100}$/.test(username)) throw new Error('Användarnamn måste ha 3–100 tecken (bokstäver, siffror, . @ + -).');
   if (typeof name !== 'string' || !name.trim() || name.length > 100) throw new Error('Ange ett namn (högst 100 tecken).');
   if (typeof password !== 'string' || password.length === 0) throw new Error('Ange ett lösenord.');
-  if (!['ADMIN', 'EDITOR', 'VIEWER'].includes(role)) throw new Error('Ogiltig roll.');
+  if (!['VD', 'CHEF', 'PROJEKTLEDARE', 'SALJARE'].includes(role)) throw new Error('Ogiltig roll.');
   const salt = randomBytes(16).toString('hex');
   const user = { id: randomUUID(), username: username.trim().toLowerCase(), name: name.trim(), role };
   const hash = scryptSync(password, salt, 64).toString('hex');
@@ -43,11 +71,6 @@ export function requireUser(req, res, next) {
   if (!req.user) return res.status(401).json({ error: 'Logga in för att fortsätta.' });
   next();
 }
-export function requireEditor(req, res, next) {
-  if (!req.user) return res.status(401).json({ error: 'Logga in för att ändra schemat.' });
-  if (!['ADMIN', 'EDITOR'].includes(req.user.role)) return res.status(403).json({ error: 'Din roll har endast läsrättighet.' });
-  next();
-}
 
 function setSession(user, req, res) {
   const token = randomBytes(32).toString('hex');
@@ -64,9 +87,9 @@ router.get('/session', (req, res) => {
 
 router.post('/setup', (req, res) => {
   const db = getDatabase();
-  if (db.prepare('SELECT 1 FROM app_users LIMIT 1').get()) return res.status(403).json({ error: 'Administratörskontot har redan skapats.' });
+  if (db.prepare('SELECT 1 FROM app_users LIMIT 1').get()) return res.status(403).json({ error: 'Det första kontot har redan skapats.' });
   try {
-    const user = createUser({ ...req.body, role: 'ADMIN' });
+    const user = createUser({ ...req.body, role: 'VD' });
     setSession(user, req, res);
     res.status(201).json({ user });
   } catch (error) { res.status(400).json({ error: error.message }); }
@@ -96,6 +119,18 @@ router.post('/logout', (req, res) => {
   res.json({ success: true });
 });
 
+// Demo-hjälp: byt session till en förseedad demo-användare så man snabbt kan
+// visa hur varje roll ser ut. Kräver inloggning; byter bara till fasta demo-ID:n.
+const DEMO_ROLE_IDS = { VD: 'user-vd', CHEF: 'user-chef', PROJEKTLEDARE: 'user-pl', SALJARE: 'user-saljare' };
+router.post('/switch-role', requireUser, (req, res) => {
+  const demoId = DEMO_ROLE_IDS[req.body?.role];
+  if (!demoId) return res.status(400).json({ error: 'Ogiltig roll.' });
+  const user = getDatabase().prepare('SELECT * FROM app_users WHERE id = ?').get(demoId);
+  if (!user) return res.status(404).json({ error: 'Demo-användaren finns inte.' });
+  setSession(user, req, res);
+  res.json({ user: publicUser(user) });
+});
+
 router.get('/preferences', requireUser, (req, res) => {
   res.set('Cache-Control', 'no-store');
   res.json(JSON.parse(req.user.preferences));
@@ -107,7 +142,7 @@ router.put('/preferences', requireUser, (req, res) => {
   res.json(req.body);
 });
 
-router.use('/users', requireUser, (req, res, next) => req.user.role === 'ADMIN' ? next() : res.status(403).json({ error: 'Endast administratörer kan hantera konton.' }));
+router.use('/users', requireUser, (req, res, next) => req.user.role === 'VD' ? next() : res.status(403).json({ error: 'Endast VD kan hantera konton.' }));
 router.get('/users', (_req, res) => res.json(getDatabase().prepare('SELECT id, username, name, role FROM app_users ORDER BY name').all()));
 router.post('/users', (req, res) => {
   try { res.status(201).json(createUser(req.body)); }

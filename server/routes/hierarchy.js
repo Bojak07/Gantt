@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
+import { guard } from '../services/permissions.js';
 
 const router = Router();
 
@@ -62,6 +63,7 @@ router.get('/', (req, res) => {
 // Domain CRUD
 router.post('/domains', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { name, code, description } = req.body;
     if (!name || !code) return res.status(400).json({ error: 'Name and code are required.' });
     
@@ -81,6 +83,7 @@ router.post('/domains', (req, res) => {
 
 router.put('/domains/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const { name, code, description } = req.body;
     const db = getDatabase();
@@ -97,6 +100,7 @@ router.put('/domains/:id', (req, res) => {
 
 router.delete('/domains/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const db = getDatabase();
     db.prepare('DELETE FROM domains WHERE id = ?').run(id);
@@ -110,6 +114,7 @@ router.delete('/domains/:id', (req, res) => {
 // Tribe CRUD
 router.post('/tribes', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { domain_id, name, code, lead_name } = req.body;
     if (!domain_id || !name || !code) return res.status(400).json({ error: 'domain_id, name, and code are required.' });
     
@@ -129,6 +134,7 @@ router.post('/tribes', (req, res) => {
 
 router.put('/tribes/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const { domain_id, name, code, lead_name } = req.body;
     const db = getDatabase();
@@ -145,6 +151,7 @@ router.put('/tribes/:id', (req, res) => {
 
 router.delete('/tribes/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const db = getDatabase();
     db.prepare('DELETE FROM tribes WHERE id = ?').run(id);
@@ -158,6 +165,7 @@ router.delete('/tribes/:id', (req, res) => {
 // Team CRUD
 router.post('/teams', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { tribe_id, name, code, focus_area } = req.body;
     if (!tribe_id || !name || !code) return res.status(400).json({ error: 'tribe_id, name, and code are required.' });
     
@@ -177,6 +185,7 @@ router.post('/teams', (req, res) => {
 
 router.put('/teams/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const { tribe_id, name, code, focus_area } = req.body;
     const db = getDatabase();
@@ -193,6 +202,7 @@ router.put('/teams/:id', (req, res) => {
 
 router.delete('/teams/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const db = getDatabase();
     db.prepare('DELETE FROM teams WHERE id = ?').run(id);
@@ -206,6 +216,7 @@ router.delete('/teams/:id', (req, res) => {
 // People CRUD
 router.post('/people', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { team_id, name, email, role, avatar_initials, default_weekly_hours } = req.body;
     if (!name || !email || !role) return res.status(400).json({ error: 'Name, email, and role are required.' });
 
@@ -230,6 +241,7 @@ router.post('/people', (req, res) => {
 
 router.put('/people/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const { team_id, name, email, role, avatar_initials, default_weekly_hours } = req.body;
     const db = getDatabase();
@@ -256,6 +268,7 @@ router.put('/people/:id', (req, res) => {
 
 router.delete('/people/:id', (req, res) => {
   try {
+    if (!guard(req, res, 'hierarchy.manage')) return;
     const { id } = req.params;
     const db = getDatabase();
     db.prepare('DELETE FROM people WHERE id = ?').run(id);

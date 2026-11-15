@@ -47,18 +47,44 @@ UI: http://localhost:5173
 
 ### Inloggning och roller
 
-Första gången visar appen **Skapa administratörskonto**. Välj namn,
-användarnamn och ett valfritt, icke-tomt lösenord. Inga standardlösenord skapas.
-Klicka på **Konto** i sidhuvudet för att lägga till konton eller logga ut.
+Appen är förseedad med en demo-användare per roll (lösenorden nedan). Klicka på
+**Konto** i sidhuvudet för att hantera konton (endast VD) eller logga ut.
 
-- **Administratör**: redigerar och skapar konton.
-- **Redigerare**: redigerar planeringen.
-- **Läsare**: ser planeringen och sparar sina egna filter, men kan inte ändra data.
+| Roll | Användarnamn | Lösenord | Ser | Redigerar |
+|---|---|---|---|---|
+| VD | `vd1` | `vd123` | Allt, fokus Management + presentation | Konton |
+| Chef | `chef` | `chef123` | Sina projekt, resurser, management | Projekt, aktiviteter, tilldelning |
+| Projektledare | `pl1` | `pl123` | Sina projekt | Aktiviteter, risker, beslut |
+| Säljare | `saljare` | `saljare123` | Projektstatus, milstolpar, budget | Inget |
 
-Rollerna kontrolleras i API:t. Sessioner sparas med hashad token i databasen och
-en HttpOnly/SameSite-cookie. Lösenord lagras med salt och scrypt. Vid HTTPS:
-sätt `COOKIE_SECURE=true`. Befintliga delningslänkar fungerar utan inloggning och
-är fortsatt skrivskyddade. Demoåterställning raderar inte konton eller filterval.
+**Extern** är ingen inloggning — extern åtkomst sker via en tokeniserad read-only
+share-länk som skapas i Management ("Dela projekt").
+
+Rollerna kontrolleras i API:t på varje endpoint (inte bara dolt i UI). Sessioner
+sparas med hashad token i databasen och en HttpOnly/SameSite-cookie. Lösenord
+lagras med salt och scrypt. Vid HTTPS: sätt `COOKIE_SECURE=true`. Delningslänkar
+fungerar utan inloggning och är skrivskyddade. Demoåterställning raderar inte
+konton eller filterval.
+
+### Valuta och belopp
+
+Basvalutan är **USD** — alla belopp i databasen lagras och matas in i USD
+(formulärens etikett är "Budget (USD)"). I **Management**-vyn väljer du valuta
+(USD, SEK eller EUR) med valutaväljaren i headern; valet sparas per användare
+och gäller alla belopp i appen: portfölj, plan, management, presentation och
+PDF-export. Delade read-only-länkar visar alltid USD.
+
+Omräkningen använder en **fast växelkurs** som sätts i `.env`:
+
+```env
+FX_USD_SEK=10.50   # 1 USD = 10,50 SEK
+FX_USD_EUR=0.88    # 1 USD = 0,88 EUR
+```
+
+Ändra värdena och starta om backend (`docker compose up -d --build backend`).
+Presentationen visar belopp i kompakt format: `1 050 000` → `1,1 mkr`,
+`1 000 000` → `1 mkr`, `1 500` → `1,5 tkr` (SEK använder mkr/tkr, USD m$/t$,
+EUR m€/t€). Alla övriga belopp använder tusentalsavgränsare, t.ex. `15 750 SEK`.
 
 ### Planvyns filter och tidslinje
 

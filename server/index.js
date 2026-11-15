@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getDatabase } from './db/database.js';
-import { seedDatabase } from './db/seed.js';
+import { seedDatabase, ensureDemoUsers } from './db/seed.js';
 
 import hierarchyRouter from './routes/hierarchy.js';
 import projectsRouter from './routes/projects.js';
@@ -15,10 +15,10 @@ import risksRouter from './routes/risks.js';
 import issuesRouter from './routes/issues.js';
 import shareRouter from './routes/share.js';
 import demoRouter from './routes/demo.js';
-import authRouter, { initAuth, sessionUser, requireUser, requireEditor } from './routes/auth.js';
+import authRouter, { initAuth, sessionUser, requireUser } from './routes/auth.js';
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = process.env.PORT || 3002;
 
 app.use(express.json());
 // JSON mutation requests require a same-origin custom header (no cross-origin CORS).
@@ -32,6 +32,7 @@ app.use('/api', (req, res, next) => {
 // Initialize DB and auto-seed if empty
 const db = getDatabase();
 initAuth(db);
+ensureDemoUsers(db);
 const projectCount = db.prepare('SELECT COUNT(*) as count FROM projects').get();
 if (projectCount.count === 0) {
   console.log('Database is empty. Running initial idempotent seed...');
@@ -41,9 +42,11 @@ if (projectCount.count === 0) {
 // Register API Routes
 app.use('/api', sessionUser);
 app.use('/api/auth', authRouter);
+// Allt under /api kräver inloggning (undantag: health + publika share-länkar).
+// Behörighet per åtgärd kontrolleras i varje route via guard() (services/permissions.js).
 app.use('/api', (req, res, next) => {
   if (req.path === '/health' || req.path.startsWith('/share/')) return next();
-  return ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? requireUser(req, res, next) : requireEditor(req, res, next);
+  return requireUser(req, res, next);
 });
 app.use('/api/hierarchy', hierarchyRouter);
 app.use('/api/projects', projectsRouter);
@@ -57,6 +60,19 @@ app.use('/api', issuesRouter);
 app.use('/api/projects', shareRouter);
 app.use('/api/share', shareRouter);
 app.use('/api/demo', demoRouter);
+
+// Fast växelkurs för omräkning av belopp (basvaluta USD, sätts i .env).
+// Monteras efter auth-middleware:en så att requireUser gäller.
+app.get('/api/fx', (req, res) => {
+  res.json({
+    base: 'USD',
+    rates: {
+      USD: 1,
+      SEK: Number(process.env.FX_USD_SEK) || 10.5,
+      EUR: Number(process.env.FX_USD_EUR) || 0.88
+    }
+  });
+});
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -256,6 +256,11 @@ function isoWeek(date) {
   return Math.ceil(((d - yearStart) / DAY_MS + 1) / 7);
 }
 
+/** ISO-vecka för ett datumsträng (YYYY-MM-DD, ev. med klockslag). */
+export function isoWeekOf(dateStr) {
+  return isoWeek(parseDateUTC(String(dateStr).slice(0, 10)));
+}
+
 /**
  * Bygger ett fönster på ZOOM_SPAN_DAYS[zoomLevel] dagar med centerDate i mitten.
  * Header-cellerna har flex = antal dagar de täcker, så de linjerar med staplarna.

@@ -7,10 +7,6 @@ import '../../styles/portfolio.css';
 
 const STATUS_LABELS = { GREEN: 'Grön', YELLOW: 'Gul', RED: 'Röd' };
 
-function formatBudget(value) {
-  return `${(Number(value) || 0).toLocaleString('sv-SE')} kr`;
-}
-
 function formatUpdated(iso) {
   if (!iso) return '–';
   const d = new Date(String(iso).replace(' ', 'T') + 'Z');
@@ -19,7 +15,7 @@ function formatUpdated(iso) {
 }
 
 export default function PortfolioView() {
-  const { projectsData, setCurrentView, setSelectedProjectId, setPlanProjectId, refreshAll, addToast, canEdit } = useApp();
+  const { projectsData, setCurrentView, setSelectedProjectId, setPlanProjectId, refreshAll, addToast, canManageProjects: canEdit, formatMoney } = useApp();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [search, setSearch] = useState('');
@@ -66,6 +62,12 @@ export default function PortfolioView() {
     } catch (err) {
       addToast(err.message, 'error');
     }
+  };
+
+  const milestoneStats = (p) => {
+    const items = (p.phases || []).flatMap((ph) => ph.workItems || []);
+    const milestones = items.filter((i) => i.is_milestone);
+    return { total: milestones.length, done: milestones.filter((i) => i.milestone_status === 'DONE').length };
   };
 
   const count = (s) => projects.filter((p) => p.status === s).length;
@@ -167,8 +169,12 @@ export default function PortfolioView() {
                 </span>
               </div>
               <div className="meta-item">
+                <span className="meta-label"><i className="fa-solid fa-diamond"></i> Milstolpar</span>
+                <span className="meta-value">{milestoneStats(p).done}/{milestoneStats(p).total}</span>
+              </div>
+              <div className="meta-item">
                 <span className="meta-label"><i className="fa-solid fa-wallet"></i> Total budget</span>
-                <span className="meta-value">{formatBudget(p.totalBudget)}</span>
+                <span className="meta-value">{formatMoney(p.totalBudget)}</span>
               </div>
               <div className="meta-item">
                 <span className="meta-label"><i className="fa-solid fa-clock"></i> Senast uppdaterad</span>

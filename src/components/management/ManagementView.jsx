@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { depTypeLabel } from '../../utils/formatters.js';
+import { depTypeLabel, CURRENCY_CODES } from '../../utils/formatters.js';
 import { useApp } from '../../context/AppContext.jsx';
 import { api } from '../../services/api.js';
 import { formatShortDate, CURRENT_YEAR } from '../../utils/dateUtils.js';
@@ -22,7 +22,7 @@ const toDateStr = (d) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export default function ManagementView() {
-  const { projectsData, capacityData, decisions, selectedProjectId, setCurrentView, refreshAll, addToast, canEdit } = useApp();
+  const { projectsData, capacityData, decisions, selectedProjectId, setCurrentView, refreshAll, addToast, canEditActivities, canManageDecisions, currency, saveCurrency } = useApp();
   const [decisionModal, setDecisionModal] = useState(null); // null | { mode: 'create' } | { mode: 'edit', decision }
   const [riskData, setRiskData] = useState({ risks: [], issues: [] });
   const [shareLink, setShareLink] = useState(null); // Genererad share-länk (read-only)
@@ -239,13 +239,21 @@ export default function ManagementView() {
           </span>
         </div>
         <div className="mgmt-header-actions">
-          {canEdit && selectedProjectId && (
+          <label className="mgmt-currency-picker" title="Valuta för alla belopp i appen (sparas per användare)">
+            <i className="fa-solid fa-coins"></i>
+            <select value={currency} onChange={(e) => saveCurrency(e.target.value)} aria-label="Valuta">
+              {CURRENCY_CODES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          {canEditActivities && selectedProjectId && (
             <button type="button" className="btn btn-secondary" onClick={handleShare} disabled={shareBusy}>
               <i className={`fa-solid ${shareBusy ? 'fa-spinner fa-spin' : 'fa-link'}`}></i>
               <span>{shareBusy ? 'Skapar länk…' : 'Dela projekt'}</span>
             </button>
           )}
-          {canEdit && <button type="button" className="btn btn-secondary" onClick={() => setDecisionModal({ mode: 'create' })}>
+          {canManageDecisions && <button type="button" className="btn btn-secondary" onClick={() => setDecisionModal({ mode: 'create' })}>
             <i className="fa-solid fa-file-signature"></i>
             <span>Logga beslut</span>
           </button>}
@@ -485,7 +493,7 @@ export default function ManagementView() {
                       </span>
                     </td>
                     <td>
-                      {canEdit && <div className="table-actions">
+                      {canManageDecisions && <div className="table-actions">
                         <button
                           type="button"
                           className="btn-icon"

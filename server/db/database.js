@@ -34,6 +34,17 @@ export function getDatabase() {
   if (!projectCols.includes('updated_at')) dbInstance.exec("ALTER TABLE projects ADD COLUMN updated_at TEXT DEFAULT (datetime('now'))");
   const itemCols = dbInstance.prepare('PRAGMA table_info(work_items)').all().map((c) => c.name);
   if (!itemCols.includes('budget')) dbInstance.exec('ALTER TABLE work_items ADD COLUMN budget REAL DEFAULT 0.0');
+  if (!itemCols.includes('milestone_status')) dbInstance.exec("ALTER TABLE work_items ADD COLUMN milestone_status TEXT DEFAULT 'NOT_STARTED'");
+  if (!projectCols.includes('owner_account_id')) {
+    dbInstance.exec('ALTER TABLE projects ADD COLUMN owner_account_id TEXT');
+    // Backfill för befintliga DB-filer: seed-projekten får samma ägare som i seeden.
+    dbInstance.exec(`
+      UPDATE projects SET owner_account_id = 'user-saljare' WHERE owner_account_id IS NULL AND code = 'PROJ-A';
+      UPDATE projects SET owner_account_id = 'user-pl' WHERE owner_account_id IS NULL AND code = 'PROJ-D';
+      UPDATE projects SET owner_account_id = 'user-chef' WHERE owner_account_id IS NULL AND code IN ('PROJ-B', 'PROJ-C');
+      UPDATE projects SET owner_account_id = 'user-chef' WHERE owner_account_id IS NULL;
+    `);
+  }
 
   return dbInstance;
 }

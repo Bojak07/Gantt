@@ -3,6 +3,7 @@ import { api } from '../../services/api.js';
 import '../../styles/tokens.css';
 import '../../styles/share.css';
 import { formatShortDate } from '../../utils/dateUtils.js';
+import { formatMoney } from '../../utils/formatters.js';
 
 const STATUS_LABELS = { GREEN: 'Grön', YELLOW: 'Gul', RED: 'Röd' };
 
@@ -11,10 +12,6 @@ function formatDate(iso) {
   if (iso.includes('T')) return formatShortDate(iso);
   const d = new Date(String(iso).slice(0, 10));
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('sv-SE');
-}
-
-function formatBudget(value) {
-  return `${(Number(value) || 0).toLocaleString('sv-SE')} kr`;
 }
 
 export default function ShareView() {
@@ -98,7 +95,7 @@ export default function ShareView() {
           </div>
           <div className="share-fact">
             <span className="share-fact-label">Total budget</span>
-            <span className="share-fact-value">{formatBudget(project.totalBudget)}</span>
+            <span className="share-fact-value">{formatMoney(project.totalBudget, 'USD')}</span>
           </div>
           <div className="share-fact">
             <span className="share-fact-label">Ansvarig</span>

@@ -1,4 +1,12 @@
 :root {
+  /* Användarvald accent — sätts inline på <html> när en accent är vald i inställningarna.
+     Standardvärdena nedan ger exakt dagens utseende när ingen accent är vald. */
+  --user-accent: #421a4f;
+  --user-accent-hover: #5e2770;
+  --user-accent-light: #f1e4f5;
+  --user-accent-pop: #c084fc;
+  --user-accent-today: #ef4444;
+
   /* ===== ZupaViz-palett (källa) ===== */
   --bg-main: #f8f6f0;
   --bg-alt: #eee8dc;
@@ -10,10 +18,10 @@
   --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.02);
   --btn-text: #ffffff;
   --bg-footer: #24122b;
-  --accent-main: #421a4f;
-  --accent-hover: #5e2770;
-  --accent-light: #f1e4f5;
-  --accent-pop: #c084fc;
+  --accent-main: var(--user-accent);
+  --accent-hover: var(--user-accent-hover);
+  --accent-light: var(--user-accent-light);
+  --accent-pop: var(--user-accent-pop);
 
   /* ===== Appens tokens, mappade på paletten ===== */
   --bg-primary: var(--bg-main);
@@ -36,7 +44,7 @@
   --primary: var(--accent-main);
   --primary-hover: var(--accent-hover);
   --primary-light: var(--accent-light);
-  --primary-glow: rgba(66, 26, 79, 0.22);
+  --primary-glow: color-mix(in srgb, var(--user-accent) 22%, transparent);
   --brand-accent: var(--accent-hover);
   --brand-title-gradient: linear-gradient(90deg, var(--accent-main) 0%, var(--accent-hover) 100%);
 

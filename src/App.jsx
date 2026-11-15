@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useApp } from './context/AppContext.jsx';
 import Header from './components/common/Header.jsx';
 import ToastContainer from './components/common/ToastContainer.jsx';
@@ -16,7 +16,22 @@ export default function App() {
     return <ShareView />;
   }
 
-  const { currentView, user, authReady, preferencesReady } = useApp();
+  const { currentView, setCurrentView, user, authReady, preferencesReady } = useApp();
+
+  // Säkerställ att aktuell vy är tillåten för inloggad roll (t.ex. efter kontoväxling).
+  useEffect(() => {
+    if (!user) return;
+    const role = user.role;
+    const allowed = {
+      portfolio: true,
+      plan: true,
+      resources: role === 'VD' || role === 'CHEF',
+      management: role === 'VD' || role === 'CHEF' || role === 'PROJEKTLEDARE',
+      presentation: role === 'VD' || role === 'CHEF' || role === 'PROJEKTLEDARE'
+    };
+    if (!allowed[currentView]) setCurrentView('portfolio');
+  }, [user, currentView, setCurrentView]);
+
   if (!authReady) return <div className="account-gate">Laddar…</div>;
   if (!user) return <AccountPanel />;
   if (!preferencesReady) return <div className="account-gate">Laddar din vy…</div>;

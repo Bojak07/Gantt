@@ -1,13 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { api } from '../../services/api.js';
 import { isDateOnly, localToIso, validSchedule, wallTime } from '../../../shared/schedule.js';
 import { useApp } from '../../context/AppContext.jsx';
+import { computeSuggestions } from '../../utils/capacitySuggestions.js';
 
 // Dynamic defaults anchored to the current date (no hardcoded years)
+// getMonth() är 0-baserad (jan=0) medan mallen är 1-baserad → +2 för nästa månad
 const nextMonthStart = () => {
   const n = new Date();
   const y = n.getFullYear() + (n.getMonth() === 11 ? 1 : 0);
-  const m = n.getMonth() === 11 ? 1 : n.getMonth() + 1;
+  const m = n.getMonth() === 11 ? 1 : n.getMonth() + 2;
   return `${y}-${String(m).padStart(2, '0')}-01`;
 };
 
@@ -24,7 +26,7 @@ const normalizeStatus = (status) => {
 };
 
 export default function WorkItemModal({ isOpen, onClose, initialItem = null, defaultPhaseId = null }) {
-  const { projectsData, hierarchyData, selectedProjectId, refreshAll, addToast } = useApp();
+  const { projectsData, hierarchyData, selectedProjectId, refreshAll, addToast, capacityData } = useApp();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [phaseId, setPhaseId] = useState(defaultPhaseId || '');
@@ -33,6 +35,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState('GREEN');
   const [isMilestone, setIsMilestone] = useState(false);
+  const [milestoneStatus, setMilestoneStatus] = useState('NOT_STARTED');
   const [priority, setPriority] = useState('MEDIUM');
   const [budget, setBudget] = useState(0);
   const [assignedPersonId, setAssignedPersonId] = useState('');
@@ -55,6 +58,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
       setProgress(initialItem.progress || 0);
       setStatus(normalizeStatus(initialItem.status));
       setIsMilestone(Boolean(initialItem.is_milestone));
+      setMilestoneStatus(initialItem.milestone_status === 'DONE' ? 'DONE' : 'NOT_STARTED');
       setPriority(initialItem.priority || 'MEDIUM');
       setBudget(Number(initialItem.budget) || 0);
 
@@ -77,6 +81,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
       setProgress(0);
       setStatus('GREEN');
       setIsMilestone(false);
+      setMilestoneStatus('NOT_STARTED');
       setPriority('MEDIUM');
       setBudget(0);
       setAssignedPersonId('');
@@ -84,6 +89,14 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
       setDependencies([]);
     }
   }, [initialItem, defaultPhaseId, projectsData.flatPhases, projectsData.projects, selectedProjectId, isOpen]);
+
+  // Resursförslag: ledig kapacitet under aktivitetens period (milstolpe = startdatum)
+  const capacitySuggestions = useMemo(() => {
+    if (!capacityData || !startDate) return null;
+    const start = String(startDate).slice(0, 10);
+    const end = isMilestone ? start : String(endDate || startDate).slice(0, 10);
+    return computeSuggestions(capacityData, start, end);
+  }, [capacityData, startDate, endDate, isMilestone]);
 
   if (!isOpen) return null;
 
@@ -142,6 +155,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
         progress: Number(progress),
         status,
         is_milestone: isMilestone ? 1 : 0,
+        milestone_status: isMilestone ? milestoneStatus : undefined,
         priority,
         budget: Number(budget) || 0,
         assignments,
@@ -278,19 +292,33 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
                 </select>
               </div>
 
-              <div className="form-group">
-                <label className="form-label">Hur mycket är klart? ({progress} %)</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="5"
-                  className="form-input"
-                  style={{ padding: '4px' }}
-                  value={progress}
-                  onChange={(e) => setProgress(e.target.value)}
-                />
-              </div>
+              {isMilestone ? (
+                <div className="form-group">
+                  <label className="form-label">Milstolpestatus</label>
+                  <select
+                    className="form-select"
+                    value={milestoneStatus}
+                    onChange={(e) => setMilestoneStatus(e.target.value)}
+                  >
+                    <option value="NOT_STARTED">Ej påbörjad</option>
+                    <option value="DONE">Klar</option>
+                  </select>
+                </div>
+              ) : (
+                <div className="form-group">
+                  <label className="form-label">Hur mycket är klart? ({progress} %)</label>
+                  <input
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="5"
+                    className="form-input"
+                    style={{ padding: '4px' }}
+                    value={progress}
+                    onChange={(e) => setProgress(e.target.value)}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="form-row">
@@ -323,9 +351,47 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
               </div>
             </div>
 
+            {capacitySuggestions && (
+              <div className="capacity-suggestions">
+                <div className="suggestion-subhead">
+                  <i className="fa-solid fa-lightbulb"></i>
+                  Förslag baserat på ledig kapacitet
+                </div>
+                <div className="suggestion-list">
+                  {capacitySuggestions.people.slice(0, 5).map((s) => (
+                    <div key={s.person.id} className="suggestion-row">
+                      <span className="suggestion-avatar">{s.person.avatar_initials}</span>
+                      <span className="suggestion-name">{s.person.name} <small>({s.person.role})</small></span>
+                      <span className="suggestion-reason">{s.pct} % ledig {capacitySuggestions.periodLabel}</span>
+                      <button type="button" className="suggestion-assign" onClick={() => setAssignedPersonId(s.person.id)}>
+                        Tilldela
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                {capacitySuggestions.teams.length > 0 && (
+                  <>
+                    <div className="suggestion-subhead">Team</div>
+                    <div className="suggestion-list">
+                      {capacitySuggestions.teams.slice(0, 3).map((t) => (
+                        <div key={t.team.id} className="suggestion-row">
+                          <span className="suggestion-team-icon"><i className="fa-solid fa-users"></i></span>
+                          <span className="suggestion-name">{t.team.name}</span>
+                          <span className="suggestion-reason">{t.pct} % ledig {capacitySuggestions.periodLabel} · mest ledig: {t.mostFree.person.name}</span>
+                          <button type="button" className="suggestion-assign" onClick={() => setAssignedPersonId(t.mostFree.person.id)}>
+                            Tilldela
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
             <div className="form-row">
               <div className="form-group">
-                <label className="form-label">Budget (SEK)</label>
+                <label className="form-label">Budget (USD)</label>
                 <input
                   type="number"
                   min="0"

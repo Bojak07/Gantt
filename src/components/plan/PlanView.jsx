@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext.jsx';
 import { api } from '../../services/api.js';
 import { DAY, dependencyConflicts, isDateOnly, shiftSchedule, validSchedule } from '../../../shared/schedule.js';
 import { ALL_FILTERS, matchesItem, sanitizeFilters, selected } from '../../utils/planFilters.js';
+import { paletteColor, shade } from '../../utils/colors.js';
 import {
   getCenteredViewport,
   calculateFitCoordinates,
@@ -29,8 +30,20 @@ const normalizeStatus = (status) => {
 };
 
 export default function PlanView() {
-  const { projectsData, hierarchyData, planProjectId, setPlanProjectId, canEdit, preferences, saveGanttPreferences, refreshAll, refreshProjects, addToast } = useApp();
+  const { projectsData, hierarchyData, planProjectId, setPlanProjectId, canEditActivities: canEdit, preferences, saveGanttPreferences, refreshAll, refreshProjects, addToast, formatMoney } = useApp();
   const saved = preferences.gantt || {};
+  // Automatisk färgfördelning: palett i ordningsföljd per projekt respektive team
+  const projectColorMap = useMemo(() => {
+    const map = {};
+    projectsData.projects.forEach((p, i) => { map[p.id] = paletteColor(i); });
+    return map;
+  }, [projectsData.projects]);
+  const teamColorMap = useMemo(() => {
+    const map = {};
+    hierarchyData.teams.forEach((t, i) => { map[t.id] = paletteColor(i + 4); });
+    return map;
+  }, [hierarchyData.teams]);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState(() => sanitizeFilters({
     ...saved.filters,
@@ -370,10 +383,14 @@ export default function PlanView() {
     return <span className={`status-dot status-dot-${norm.toLowerCase()}`} title={`Status: ${STATUS_LABELS[norm]}`} aria-label={STATUS_LABELS[norm]}></span>;
   };
 
-  const getStatusBarClass = (status) => `gantt-bar-${normalizeStatus(status).toLowerCase()}`;
+  // Stapelfärg: teamfärg om aktiviteten är tilldelad ett team, annars projektfärg
+  const getBarColor = (item, projectId) => {
+    const teamId = (item.assignments || []).find((a) => a.team_id)?.team_id;
+    return (teamId && teamColorMap[teamId]) || projectColorMap[projectId] || paletteColor(0);
+  };
 
-  // Milstolpar får alltid egen mörk/neutral diamantfärg, oberoende av status
-  const getMilestoneClass = () => 'milestone-neutral';
+  // Milstolpar: neutral diamant när ej påbörjad, grön border när klar
+  const getMilestoneClass = (item) => (item.milestone_status === 'DONE' ? 'milestone-done' : 'milestone-neutral');
 
   const startResize = (event, item, mode) => {
     if (!canEdit || saving || gesture.current || event.button !== 0) return;
@@ -616,9 +633,7 @@ export default function PlanView() {
               <i className="fa-solid fa-angles-up"></i> Fäll ihop alla
             </button>
             <div className="plan-legend" aria-label="Förklaring">
-              <span><i className="legend-dot legend-green"></i>Grön</span>
-              <span><i className="legend-dot legend-yellow"></i>Gul</span>
-              <span><i className="legend-dot legend-red"></i>Röd</span>
+              <span><i className="legend-swatch legend-swatch-a"></i><i className="legend-swatch legend-swatch-b"></i>Färg = projekt/team</span>
               <span><i className="legend-diamond"></i>Milstolpe</span>
               <span><i className="legend-arrow fa-solid fa-arrow-right-long"></i>Beroende</span>
             </div>
@@ -711,10 +726,10 @@ export default function PlanView() {
                       </td>
                       <td className="pt-date">{formatShortDate(item.start_date)}</td>
                       <td className="pt-date">{item.is_milestone ? '–' : formatShortDate(item.end_date)}</td>
-                      <td className="pt-num">{item.progress || 0}%</td>
+                      <td className="pt-num">{item.is_milestone ? (item.milestone_status === 'DONE' ? 'Klar' : 'Ej påbörjad') : `${item.progress || 0}%`}</td>
                       <td className="pt-person">{item.primaryAssignee || '–'}</td>
                       <td className="pt-team">{teams.length > 0 ? teams.join(', ') : '–'}</td>
-                      <td className="pt-num">{(Number(item.budget) || 0).toLocaleString('sv-SE')} kr</td>
+                      <td className="pt-num">{formatMoney(Number(item.budget) || 0)}</td>
                       <td className="pt-num">{item.allocatedHours || 0}</td>
                       <td className="pt-status">{getStatusBadge(item.status)}</td>
                       <td className="pt-deps">{predecessors.length > 0 ? predecessors.join(', ') : '–'}</td>
@@ -957,7 +972,8 @@ export default function PlanView() {
                         style={{
                           left: `${coords.leftPct}%`,
                           width: `${coords.widthPct}%`,
-                          top: '8px'
+                          top: '8px',
+                          '--bar-color': projectColorMap[p.id]
                         }}
                         title={`${p.name}\nStatus: ${STATUS_LABELS[normalizeStatus(p.status)]}\nKlart: ${p.computedProgress || 0}%`}
                       ></div>
@@ -985,7 +1001,8 @@ export default function PlanView() {
                         style={{
                           left: `${coords.leftPct}%`,
                           width: `${coords.widthPct}%`,
-                          top: '10px'
+                          top: '10px',
+                          '--bar-color': projectColorMap[row.projectId]
                         }}
                         title={`${ph.name}\nStatus: ${STATUS_LABELS[normalizeStatus(ph.status)]}\nKlart: ${ph.computedProgress || 0}%`}
                       ></div>
@@ -1013,7 +1030,7 @@ export default function PlanView() {
                   return (
                     <div key={row.id} className="timeline-row">
                       <div
-                        className={`gantt-milestone-diamond ${getMilestoneClass()} ${dragClasses}`}
+                        className={`gantt-milestone-diamond ${getMilestoneClass(item)} ${dragClasses}`}
                         style={{
                           left: `calc(${coords.leftPct}% - 8px)`,
                           top: '7px'
@@ -1024,14 +1041,18 @@ export default function PlanView() {
                   );
                 }
 
+                const barColor = getBarColor(item, row.projectId);
+
                 return (
                   <div key={row.id} className="timeline-row">
                     <div
-                      className={`gantt-bar-item ${getStatusBarClass(item.status)} ${dragClasses}`}
+                      className={`gantt-bar-item ${dragClasses}`}
                       style={{
                         left: `${coords.leftPct}%`,
                         width: `max(8px, ${coords.widthPct}%)`,
-                        top: '5px'
+                        top: '5px',
+                        '--bar-color': barColor,
+                        '--bar-color-light': shade(barColor, 0.18)
                       }}
                       {...itemInteraction(row.data)}
                     >
@@ -1060,7 +1081,9 @@ export default function PlanView() {
         <div>{inspectedItem.is_milestone ? 'Datum' : 'Period'}: {formatShortDate(inspectedItem.start_date)}
           {!inspectedItem.is_milestone && ` – ${formatShortDate(inspectedItem.end_date)}`}
         </div>
-        {!inspectedItem.is_milestone && <div>Klart: {inspectedItem.progress ?? 0} %</div>}
+        {inspectedItem.is_milestone
+          ? <div>Status: {inspectedItem.milestone_status === 'DONE' ? 'Klar' : 'Ej påbörjad'}</div>
+          : <div>Klart: {inspectedItem.progress ?? 0} %</div>}
         <div>Ansvarig: {inspectedItem.primaryAssignee || '–'}</div>
         {canEdit && <small>Klicka för att redigera</small>}
       </div>}

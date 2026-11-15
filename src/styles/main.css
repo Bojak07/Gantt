@@ -430,6 +430,56 @@ html, body {
   background: var(--bg-surface);
 }
 
+/* Inställningspanel */
+.settings-card { max-width: 460px; }
+.settings-hint {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.settings-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.settings-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 2px solid var(--border-color);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  position: relative;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.settings-swatch:hover { transform: scale(1.08); }
+.settings-swatch.active {
+  border-color: var(--text-primary);
+  box-shadow: 0 0 0 2px var(--bg-secondary), 0 0 0 4px var(--text-primary);
+}
+.settings-swatch-default {
+  background: var(--bg-tertiary);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.settings-swatch-custom input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.settings-swatch-custom i {
+  position: absolute;
+  color: var(--text-secondary);
+  font-size: 13px;
+  pointer-events: none;
+}
+
 /* Form Controls */
 .form-group {
   display: flex;

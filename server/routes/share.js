@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
 import { enrichProject } from '../services/projectEnrich.js';
+import { guard } from '../services/permissions.js';
 
 const router = Router();
 
@@ -82,8 +83,7 @@ function buildBundle(db, projectId) {
 router.post('/:id/share', (req, res) => {
   try {
     const db = getDatabase();
-    const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(req.params.id);
-    if (!project) return res.status(404).json({ error: 'Projektet hittades inte.' });
+    if (!guard(req, res, 'share.manage', req.params.id)) return;
 
     const token = crypto.randomUUID();
     db.prepare('INSERT INTO share_tokens (id, token, project_id) VALUES (?, ?, ?)').run(token, token, req.params.id);
@@ -98,6 +98,7 @@ router.post('/:id/share', (req, res) => {
 router.delete('/:id/share', (req, res) => {
   try {
     const db = getDatabase();
+    if (!guard(req, res, 'share.manage', req.params.id)) return;
     const result = db.prepare('DELETE FROM share_tokens WHERE project_id = ?').run(req.params.id);
     logChange(db, 'SHARE', req.params.id, 'DELETE', `Share-länkar revoqueade för projekt ${req.params.id}`);
     res.json({ success: true, deleted: result.changes });

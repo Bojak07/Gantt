@@ -1,7 +1,31 @@
+import { scryptSync } from 'node:crypto';
 import { getDatabase } from './database.js';
 import { logChange } from '../services/audit.js';
+import { initAuth } from '../routes/auth.js';
 
 const CURRENT_YEAR = new Date().getFullYear();
+
+// Demo-användare med fasta ID:n (idempotent upsert — bevaras vid reset).
+// Lösenorden listas i README.md.
+const DEMO_USERS = [
+  ['user-vd', 'vd1', 'Anna Andersson', 'VD', 'vd123'],
+  ['user-chef', 'chef', 'Björn Berg', 'CHEF', 'chef123'],
+  ['user-pl', 'pl1', 'Carla Costa', 'PROJEKTLEDARE', 'pl123'],
+  ['user-saljare', 'saljare', 'David Dahl', 'SALJARE', 'saljare123']
+];
+
+export function ensureDemoUsers(db = getDatabase()) {
+  initAuth(db);
+  const insert = db.prepare(`
+    INSERT OR IGNORE INTO app_users (id, username, name, role, password_hash, salt, preferences)
+    VALUES (?, ?, ?, ?, ?, ?, '{}')
+  `);
+  DEMO_USERS.forEach(([id, username, name, role, password]) => {
+    const salt = `zupaviz-${username}`;
+    const hash = scryptSync(password, salt, 64).toString('hex');
+    insert.run(id, username, name, role, hash, salt);
+  });
+}
 
 function d(monthOffset, day) {
   // Returns YYYY-MM-DD relative to CURRENT_YEAR
@@ -127,15 +151,15 @@ export function seedDatabase(db = getDatabase()) {
 
   // 5. Projects — dates relative to CURRENT_YEAR
   const insertProject = db.prepare(`
-    INSERT INTO projects (id, name, code, description, status, start_date, end_date, owner_id, budget)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO projects (id, name, code, description, status, start_date, end_date, owner_id, owner_account_id, budget)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const projectsArr = [
-    ['proj-1', 'Projekt B – Ny kundportal', 'PROJ-B', 'Exempelprojekt: ny webbportal och mobilapp för kunderna.', 'GREEN', d(1, 15), d(11, 30), 'pers-1', 2900000.00],
-    ['proj-2', 'Projekt C – Nytt betalsystem', 'PROJ-C', 'Exempelprojekt: snabbare betalningar mellan banker.', 'YELLOW', d(2, 1), d(9, 30), 'pers-11', 1400000.00],
-    ['proj-3', 'Projekt D – Bedrägeriskydd', 'PROJ-D', 'Exempelprojekt: upptäcka misstänkta transaktioner automatiskt.', 'RED', d(3, 1), d(10, 31), 'pers-14', 1350000.00],
-    ['proj-4', 'Projekt A – Flytt till molnet', 'PROJ-A', 'Exempelprojekt: flytta system och databaser till molnet.', 'GREEN', d(1, 10), d(8, 31), 'pers-9', 1100000.00]
+    ['proj-1', 'Projekt B – Ny kundportal', 'PROJ-B', 'Exempelprojekt: ny webbportal och mobilapp för kunderna.', 'GREEN', d(1, 15), d(11, 30), 'pers-1', 'user-chef', 2900000.00],
+    ['proj-2', 'Projekt C – Nytt betalsystem', 'PROJ-C', 'Exempelprojekt: snabbare betalningar mellan banker.', 'YELLOW', d(2, 1), d(9, 30), 'pers-11', 'user-chef', 1400000.00],
+    ['proj-3', 'Projekt D – Bedrägeriskydd', 'PROJ-D', 'Exempelprojekt: upptäcka misstänkta transaktioner automatiskt.', 'RED', d(3, 1), d(10, 31), 'pers-14', 'user-pl', 1350000.00],
+    ['proj-4', 'Projekt A – Flytt till molnet', 'PROJ-A', 'Exempelprojekt: flytta system och databaser till molnet.', 'GREEN', d(1, 10), d(8, 31), 'pers-9', 'user-saljare', 1100000.00]
   ];
   projectsArr.forEach((row) => insertProject.run(...row));
 
@@ -167,45 +191,45 @@ export function seedDatabase(db = getDatabase()) {
 
   // 7. Work Items
   const insertWorkItem = db.prepare(`
-    INSERT INTO work_items (id, phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, budget)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO work_items (id, phase_id, name, description, start_date, end_date, progress, status, is_milestone, priority, budget, milestone_status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const workItemsData = [
-    ['item-1-1-1', 'ph-1-1', '1.1 Designskisser', 'Skisser, färger och komponenter för portalen', d(1, 15), d(2, 28), 100, 'GREEN', 0, 'HIGH', 180000],
-    ['item-1-1-2', 'ph-1-1', '1.2 Teknisk arkitektur', 'Hur systemet ska byggas och hänga ihop', d(1, 20), d(3, 15), 100, 'GREEN', 0, 'CRITICAL', 240000],
-    ['item-1-1-3', 'ph-1-1', 'Milstolpe – Design godkänd', 'Design och arkitektur godkänns av styrgruppen', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'CRITICAL', 60000],
+    ['item-1-1-1', 'ph-1-1', '1.1 Designskisser', 'Skisser, färger och komponenter för portalen', d(1, 15), d(2, 28), 100, 'GREEN', 0, 'HIGH', 180000, 'NOT_STARTED'],
+    ['item-1-1-2', 'ph-1-1', '1.2 Teknisk arkitektur', 'Hur systemet ska byggas och hänga ihop', d(1, 20), d(3, 15), 100, 'GREEN', 0, 'CRITICAL', 240000, 'NOT_STARTED'],
+    ['item-1-1-3', 'ph-1-1', 'Milstolpe – Design godkänd', 'Design och arkitektur godkänns av styrgruppen', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'CRITICAL', 60000, 'DONE'],
 
-    ['item-1-2-1', 'ph-1-2', '2.1 Bygga mobilappen', 'Konto, kort och transaktioner i appen', d(3, 1), d(5, 15), 85, 'GREEN', 0, 'HIGH', 420000],
-    ['item-1-2-2', 'ph-1-2', '2.2 Bygga API-kopplingar', 'Kopplingar mellan portalen och bankens system', d(3, 15), d(5, 31), 70, 'GREEN', 0, 'HIGH', 260000],
-    ['item-1-2-3', 'ph-1-2', '2.3 Bygga webbportalen', 'Kundportalen i webbläsaren', d(4, 1), d(6, 30), 60, 'GREEN', 0, 'MEDIUM', 300000],
+    ['item-1-2-1', 'ph-1-2', '2.1 Bygga mobilappen', 'Konto, kort och transaktioner i appen', d(3, 1), d(5, 15), 85, 'GREEN', 0, 'HIGH', 420000, 'NOT_STARTED'],
+    ['item-1-2-2', 'ph-1-2', '2.2 Bygga API-kopplingar', 'Kopplingar mellan portalen och bankens system', d(3, 15), d(5, 31), 70, 'GREEN', 0, 'HIGH', 260000, 'NOT_STARTED'],
+    ['item-1-2-3', 'ph-1-2', '2.3 Bygga webbportalen', 'Kundportalen i webbläsaren', d(4, 1), d(6, 30), 60, 'GREEN', 0, 'MEDIUM', 300000, 'NOT_STARTED'],
 
-    ['item-1-3-1', 'ph-1-3', '3.1 Säker inloggning', 'Inloggning med BankID och biometri', d(5, 15), d(7, 15), 50, 'GREEN', 0, 'CRITICAL', 350000],
-    ['item-1-3-2', 'ph-1-3', '3.2 Säkerhetstest', 'Extern part testar säkerheten', d(7, 1), d(8, 15), 20, 'YELLOW', 0, 'HIGH', 150000],
-    ['item-1-3-3', 'ph-1-3', 'Milstolpe – Betaversion klar', 'Testgrupp får börja använda portalen', d(8, 31), d(8, 31), 0, 'GREEN', 1, 'CRITICAL', 90000],
+    ['item-1-3-1', 'ph-1-3', '3.1 Säker inloggning', 'Inloggning med BankID och biometri', d(5, 15), d(7, 15), 50, 'GREEN', 0, 'CRITICAL', 350000, 'NOT_STARTED'],
+    ['item-1-3-2', 'ph-1-3', '3.2 Säkerhetstest', 'Extern part testar säkerheten', d(7, 1), d(8, 15), 20, 'YELLOW', 0, 'HIGH', 150000, 'NOT_STARTED'],
+    ['item-1-3-3', 'ph-1-3', 'Milstolpe – Betaversion klar', 'Testgrupp får börja använda portalen', d(8, 31), d(8, 31), 0, 'GREEN', 1, 'CRITICAL', 90000, 'NOT_STARTED'],
 
-    ['item-1-4-1', 'ph-1-4', '4.1 Lansering steg 1', 'Första kundgruppen flyttas över', d(8, 1), d(10, 15), 0, 'GREEN', 0, 'HIGH', 380000],
-    ['item-1-4-2', 'ph-1-4', '4.2 Lansering steg 2', 'Resterande kunder flyttas över', d(9, 15), d(11, 15), 0, 'YELLOW', 0, 'MEDIUM', 320000],
-    ['item-1-4-3', 'ph-1-4', 'Milstolpe – Go-live', 'Alla kunder använder nya portalen', d(11, 30), d(11, 30), 0, 'GREEN', 1, 'CRITICAL', 120000],
+    ['item-1-4-1', 'ph-1-4', '4.1 Lansering steg 1', 'Första kundgruppen flyttas över', d(8, 1), d(10, 15), 0, 'GREEN', 0, 'HIGH', 380000, 'NOT_STARTED'],
+    ['item-1-4-2', 'ph-1-4', '4.2 Lansering steg 2', 'Resterande kunder flyttas över', d(9, 15), d(11, 15), 0, 'YELLOW', 0, 'MEDIUM', 320000, 'NOT_STARTED'],
+    ['item-1-4-3', 'ph-1-4', 'Milstolpe – Go-live', 'Alla kunder använder nya portalen', d(11, 30), d(11, 30), 0, 'GREEN', 1, 'CRITICAL', 120000, 'NOT_STARTED'],
 
-    ['item-2-1-1', 'ph-2-1', '1.1 Kartlägga betalformat', 'Gå igenom vilka meddelandeformat som behövs', d(2, 1), d(3, 31), 100, 'GREEN', 0, 'HIGH', 220000],
-    ['item-2-1-2', 'ph-2-1', 'Milstolpe – Krav godkända', 'Kraven godkänns av beställaren', d(4, 15), d(4, 15), 100, 'GREEN', 1, 'HIGH', 80000],
-    ['item-2-2-1', 'ph-2-2', '2.1 Bygga betalmotorn', 'Kärnan som hanterar betalningarna', d(4, 1), d(6, 30), 65, 'GREEN', 0, 'CRITICAL', 450000],
-    ['item-2-2-2', 'ph-2-2', '2.2 Koppla till andra banker', 'Anslutning till clearinghus', d(5, 1), d(7, 31), 50, 'YELLOW', 0, 'HIGH', 280000],
-    ['item-2-3-1', 'ph-2-3', '3.1 Certifiering & test', 'Belastningstest och godkännande', d(7, 15), d(9, 15), 0, 'GREEN', 0, 'CRITICAL', 200000],
-    ['item-2-3-2', 'ph-2-3', 'Milstolpe – Betalsystem i drift', 'Nya betalsystemet tas i bruk', d(9, 30), d(9, 30), 0, 'GREEN', 1, 'CRITICAL', 100000],
+    ['item-2-1-1', 'ph-2-1', '1.1 Kartlägga betalformat', 'Gå igenom vilka meddelandeformat som behövs', d(2, 1), d(3, 31), 100, 'GREEN', 0, 'HIGH', 220000, 'NOT_STARTED'],
+    ['item-2-1-2', 'ph-2-1', 'Milstolpe – Krav godkända', 'Kraven godkänns av beställaren', d(4, 15), d(4, 15), 100, 'GREEN', 1, 'HIGH', 80000, 'DONE'],
+    ['item-2-2-1', 'ph-2-2', '2.1 Bygga betalmotorn', 'Kärnan som hanterar betalningarna', d(4, 1), d(6, 30), 65, 'GREEN', 0, 'CRITICAL', 450000, 'NOT_STARTED'],
+    ['item-2-2-2', 'ph-2-2', '2.2 Koppla till andra banker', 'Anslutning till clearinghus', d(5, 1), d(7, 31), 50, 'YELLOW', 0, 'HIGH', 280000, 'NOT_STARTED'],
+    ['item-2-3-1', 'ph-2-3', '3.1 Certifiering & test', 'Belastningstest och godkännande', d(7, 15), d(9, 15), 0, 'GREEN', 0, 'CRITICAL', 200000, 'NOT_STARTED'],
+    ['item-2-3-2', 'ph-2-3', 'Milstolpe – Betalsystem i drift', 'Nya betalsystemet tas i bruk', d(9, 30), d(9, 30), 0, 'GREEN', 1, 'CRITICAL', 100000, 'NOT_STARTED'],
 
-    ['item-3-1-1', 'ph-3-1', '1.1 Samla in data', 'Bygga flöde som samlar transaktionsdata', d(3, 1), d(4, 30), 90, 'GREEN', 0, 'HIGH', 260000],
-    ['item-3-1-2', 'ph-3-1', '1.2 Träna analysmodell', 'Modell som hittar avvikande transaktioner', d(4, 1), d(5, 31), 70, 'YELLOW', 0, 'HIGH', 310000],
-    ['item-3-2-1', 'ph-3-2', '2.1 Koppla in modellen', 'Modellen bedömer transaktioner i realtid', d(5, 1), d(7, 31), 35, 'RED', 0, 'CRITICAL', 340000],
-    ['item-3-2-2', 'ph-3-2', '2.2 Bygga granskningsverktyg', 'Verktyg där handläggare granskar larm', d(6, 15), d(8, 31), 30, 'RED', 0, 'MEDIUM', 180000],
-    ['item-3-3-1', 'ph-3-3', '3.1 Extern granskning', 'Oberoende part granskar modellen', d(8, 15), d(10, 31), 0, 'GREEN', 0, 'CRITICAL', 220000],
+    ['item-3-1-1', 'ph-3-1', '1.1 Samla in data', 'Bygga flöde som samlar transaktionsdata', d(3, 1), d(4, 30), 90, 'GREEN', 0, 'HIGH', 260000, 'NOT_STARTED'],
+    ['item-3-1-2', 'ph-3-1', '1.2 Träna analysmodell', 'Modell som hittar avvikande transaktioner', d(4, 1), d(5, 31), 70, 'YELLOW', 0, 'HIGH', 310000, 'NOT_STARTED'],
+    ['item-3-2-1', 'ph-3-2', '2.1 Koppla in modellen', 'Modellen bedömer transaktioner i realtid', d(5, 1), d(7, 31), 35, 'RED', 0, 'CRITICAL', 340000, 'NOT_STARTED'],
+    ['item-3-2-2', 'ph-3-2', '2.2 Bygga granskningsverktyg', 'Verktyg där handläggare granskar larm', d(6, 15), d(8, 31), 30, 'RED', 0, 'MEDIUM', 180000, 'NOT_STARTED'],
+    ['item-3-3-1', 'ph-3-3', '3.1 Extern granskning', 'Oberoende part granskar modellen', d(8, 15), d(10, 31), 0, 'GREEN', 0, 'CRITICAL', 220000, 'NOT_STARTED'],
 
-    ['item-4-1-1', 'ph-4-1', '1.1 Sätta upp molnmiljö', 'Grundläggande molninfrastruktur', d(1, 10), d(3, 15), 100, 'GREEN', 0, 'HIGH', 200000],
-    ['item-4-1-2', 'ph-4-1', 'Milstolpe – Säkerhet godkänd', 'Säkerhetsgranskning av molnmiljön klar', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'HIGH', 70000],
-    ['item-4-2-1', 'ph-4-2', '2.1 Flytta databaser', 'Databaser flyttas till molnet', d(3, 15), d(5, 31), 80, 'YELLOW', 0, 'HIGH', 260000],
-    ['item-4-2-2', 'ph-4-2', '2.2 Automatisera driftsättning', 'Automatiska uppdateringar och övervakning', d(4, 1), d(6, 15), 60, 'GREEN', 0, 'MEDIUM', 190000],
-    ['item-4-3-1', 'ph-4-3', '3.1 Flytta gamla system', 'Äldre system flyttas och stängs av', d(6, 1), d(8, 31), 10, 'GREEN', 0, 'CRITICAL', 330000]
+    ['item-4-1-1', 'ph-4-1', '1.1 Sätta upp molnmiljö', 'Grundläggande molninfrastruktur', d(1, 10), d(3, 15), 100, 'GREEN', 0, 'HIGH', 200000, 'NOT_STARTED'],
+    ['item-4-1-2', 'ph-4-1', 'Milstolpe – Säkerhet godkänd', 'Säkerhetsgranskning av molnmiljön klar', d(3, 31), d(3, 31), 100, 'GREEN', 1, 'HIGH', 70000, 'DONE'],
+    ['item-4-2-1', 'ph-4-2', '2.1 Flytta databaser', 'Databaser flyttas till molnet', d(3, 15), d(5, 31), 80, 'YELLOW', 0, 'HIGH', 260000, 'NOT_STARTED'],
+    ['item-4-2-2', 'ph-4-2', '2.2 Automatisera driftsättning', 'Automatiska uppdateringar och övervakning', d(4, 1), d(6, 15), 60, 'GREEN', 0, 'MEDIUM', 190000, 'NOT_STARTED'],
+    ['item-4-3-1', 'ph-4-3', '3.1 Flytta gamla system', 'Äldre system flyttas och stängs av', d(6, 1), d(8, 31), 10, 'GREEN', 0, 'CRITICAL', 330000, 'NOT_STARTED']
   ];
   workItemsData.forEach((row) => insertWorkItem.run(...row));
 
@@ -359,6 +383,9 @@ export function seedDatabase(db = getDatabase()) {
     ['dec-5', 'Skjuta upp lansering steg 2', 'proj-1', d(5, 20), 'pers-1', 'Steg 2 flyttas tre månader för att hålla kvaliteten.', 'NEUTRAL']
   ];
   decisionsData.forEach((row) => insertDecision.run(...row));
+
+  // 13. Demo-användare (fasta ID:n, upsert — bevaras även vid reset)
+  ensureDemoUsers(db);
 
   // Log initial change
   logChange(db, 'SYSTEM', 'ALL', 'RESET', 'Demodata återställd till ursprungligt läge.');

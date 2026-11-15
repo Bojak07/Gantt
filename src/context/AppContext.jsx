@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { api } from '../services/api.js';
+import { shade } from '../utils/colors.js';
+import { formatMoney as formatMoneyUtil, formatMoneyCompact as formatMoneyCompactUtil } from '../utils/formatters.js';
 
 const AppContext = createContext();
 
@@ -15,14 +17,24 @@ export function AppProvider({ children }) {
   const currentPreferences = useRef(preferences);
   currentPreferences.current = preferences;
 
-  const saveGanttPreferences = useCallback((gantt) => {
-    const next = { ...currentPreferences.current, gantt };
+  const savePreferencesPatch = useCallback((patch) => {
+    const next = { ...currentPreferences.current, ...patch };
     currentPreferences.current = next;
     setPreferences(next);
     const pending = preferenceQueue.current.catch(() => {}).then(() => api.savePreferences(next));
     preferenceQueue.current = pending;
     return pending;
   }, []);
+
+  const saveGanttPreferences = useCallback((gantt) => savePreferencesPatch({ gantt }), [savePreferencesPatch]);
+  const saveAccent = useCallback((accent) => savePreferencesPatch({ accent }), [savePreferencesPatch]);
+  const saveCurrency = useCallback((currency) => savePreferencesPatch({ currency }), [savePreferencesPatch]);
+
+  // Valuta + fast växelkurs (basvaluta USD). Belopp i DB:en är alltid USD.
+  const currency = preferences.currency || 'USD';
+  const [fx, setFx] = useState({ base: 'USD', rates: { USD: 1 } });
+  const formatMoney = useCallback((amountUsd) => formatMoneyUtil(amountUsd, currency, fx.rates), [currency, fx]);
+  const formatMoneyCompact = useCallback((amountUsd) => formatMoneyCompactUtil(amountUsd, currency, fx.rates), [currency, fx]);
 
   const loadSession = useCallback(async () => {
     const session = await api.session();
@@ -55,16 +67,30 @@ export function AppProvider({ children }) {
     }, 4000);
   }, []);
 
+  // Behörighetsflaggor per roll (speglar server/services/permissions.js).
+  const role = user?.role;
+  const canManageAccounts = role === 'VD';
+  const canManageProjects = role === 'CHEF';
+  const canEditActivities = role === 'CHEF' || role === 'PROJEKTLEDARE';
+  const canManageAssignments = role === 'CHEF';
+  const canManageRisks = role === 'PROJEKTLEDARE';
+  const canManageDecisions = role === 'PROJEKTLEDARE';
+  const canManageResources = role === 'CHEF';
+  const canSeeManagement = role === 'VD' || role === 'CHEF' || role === 'PROJEKTLEDARE';
+  const canSeeResources = role === 'VD' || role === 'CHEF';
+  const canResetDemo = role === 'VD' || role === 'CHEF';
+
   const refreshAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [projRes, hierRes, capRes, histRes, decRes] = await Promise.all([
+      const [projRes, hierRes, capRes, histRes, decRes, fxRes] = await Promise.all([
         api.getProjects(),
         api.getHierarchy(),
-        api.getCapacityMatrix(),
-        api.getHistory(),
-        api.getDecisions()
+        canSeeResources ? api.getCapacityMatrix() : Promise.resolve(null),
+        canSeeManagement ? api.getHistory() : Promise.resolve(null),
+        canSeeManagement ? api.getDecisions() : Promise.resolve(null),
+        api.getFx()
       ]);
 
       setProjectsData(projRes);
@@ -72,6 +98,7 @@ export function AppProvider({ children }) {
       setCapacityData(capRes);
       setAuditHistory(histRes);
       setDecisions(decRes);
+      setFx(fxRes);
     } catch (err) {
       if (err.status === 401) { setUser(null); setPreferencesReady(false); }
       console.error('Failed to load application data:', err);
@@ -80,7 +107,7 @@ export function AppProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, [addToast]);
+  }, [addToast, canSeeResources, canSeeManagement]);
 
   const resetDemo = useCallback(async () => {
     try {
@@ -100,11 +127,30 @@ export function AppProvider({ children }) {
   }, [loadSession]);
   useEffect(() => { if (user) refreshAll(); }, [user, refreshAll]);
 
+  // Användarvald accentfärg → CSS-variabler på <html> (fallback = standardutseendet)
+  useEffect(() => {
+    const root = document.documentElement;
+    const accent = preferences.accent;
+    if (accent) {
+      root.style.setProperty('--user-accent', accent);
+      root.style.setProperty('--user-accent-hover', shade(accent, 0.18));
+      root.style.setProperty('--user-accent-light', shade(accent, 0.9));
+      root.style.setProperty('--user-accent-pop', shade(accent, 0.5));
+      root.style.setProperty('--user-accent-today', accent);
+    } else {
+      ['--user-accent', '--user-accent-hover', '--user-accent-light', '--user-accent-pop', '--user-accent-today']
+        .forEach((v) => root.style.removeProperty(v));
+    }
+  }, [preferences.accent]);
+
   return (
     <AppContext.Provider
       value={{
-        user, authReady, setupRequired, loadSession, preferences, saveGanttPreferences, preferencesReady,
-        canEdit: user?.role === 'ADMIN' || user?.role === 'EDITOR', refreshProjects,
+        user, authReady, setupRequired, loadSession, preferences, saveGanttPreferences, saveAccent, preferencesReady,
+        currency, saveCurrency, fx, formatMoney, formatMoneyCompact,
+        canManageAccounts, canManageProjects, canEditActivities, canManageAssignments,
+        canManageRisks, canManageDecisions, canManageResources,
+        canSeeManagement, canSeeResources, canResetDemo, refreshProjects,
         planProjectId, setPlanProjectId,
         currentView,
         setCurrentView,

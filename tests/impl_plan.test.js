@@ -1,20 +1,10 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../server/index.js';
-import { authenticatedFetch as fetch } from './helpers.js';
+import { authenticatedFetch as fetch, fetchAs, setBaseUrl } from './helpers.js';
 
 let BASE_URL;
-const PORT = 3001;
 let httpServer = null;
-
-async function healthUp() {
-  try {
-    const res = await fetch(`${BASE_URL}/health`);
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
 
 before(async () => {
   await new Promise((resolve, reject) => {
@@ -22,6 +12,7 @@ before(async () => {
     httpServer.once('error', reject);
   });
   BASE_URL = `http://127.0.0.1:${httpServer.address().port}/api`;
+  setBaseUrl(BASE_URL);
 }, { timeout: 15000 });
 
 after(() => {
@@ -32,8 +23,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const VALID = ['GREEN', 'YELLOW', 'RED'];
 
 test('ImplPlan: GET /api/projects contains enriched fields and R/G/Y statuses', async () => {
-  await fetch(`${BASE_URL}/demo/reset`, { method: 'POST' });
-  const res = await fetch(`${BASE_URL}/projects`);
+  await fetchAs('VD', `${BASE_URL}/demo/reset`, { method: 'POST' });
+  const res = await fetchAs('VD', `${BASE_URL}/projects`);
   assert.equal(res.ok, true);
   const data = await res.json();
 
@@ -66,15 +57,16 @@ test('ImplPlan: GET /api/projects contains enriched fields and R/G/Y statuses', 
 });
 
 test('ImplPlan: share-länk (tokeniserad, strikt read-only)', async () => {
+  // PL äger proj-3 och får hantera share-länkar.
   // Skapa token
-  const createRes = await fetch(`${BASE_URL}/projects/proj-3/share`, { method: 'POST', body: '{}' });
+  const createRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/proj-3/share`, { method: 'POST', body: '{}' });
   assert.equal(createRes.status, 201);
   const { token, url } = await createRes.json();
   assert.ok(token);
   assert.equal(url, `/share/${token}`);
 
-  // Read-only bundle
-  const getRes = await fetch(`${BASE_URL}/share/${token}`);
+  // Read-only bundle (public via token)
+  const getRes = await globalThis.fetch(`${BASE_URL}/share/${token}`);
   assert.equal(getRes.ok, true);
   const bundle = await getRes.json();
   assert.equal(bundle.project.id, 'proj-3');
@@ -87,22 +79,22 @@ test('ImplPlan: share-länk (tokeniserad, strikt read-only)', async () => {
   assert.ok(Array.isArray(bundle.decisions));
 
   // Ogiltig token → 404
-  const badRes = await fetch(`${BASE_URL}/share/ogiltig-token`);
+  const badRes = await globalThis.fetch(`${BASE_URL}/share/ogiltig-token`);
   assert.equal(badRes.status, 404);
 
   // Inga mutationer under /api/share
-  const mutRes = await fetch(`${BASE_URL}/share/${token}`, { method: 'PUT', body: '{}' });
+  const mutRes = await globalThis.fetch(`${BASE_URL}/share/${token}`, { method: 'PUT', body: '{}' });
   assert.ok(!mutRes.ok, 'share-endpointet måste vara read-only');
 
   // Revoque → 404 afterwards
-  const delRes = await fetch(`${BASE_URL}/projects/proj-3/share`, { method: 'DELETE' });
+  const delRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/proj-3/share`, { method: 'DELETE' });
   assert.equal(delRes.ok, true);
-  const afterRes = await fetch(`${BASE_URL}/share/${token}`);
+  const afterRes = await globalThis.fetch(`${BASE_URL}/share/${token}`);
   assert.equal(afterRes.status, 404);
 });
 
 test('ImplPlan: milestones.ics är giltig ICS med VEVENT per milstolpe', async () => {
-  const res = await fetch(`${BASE_URL}/projects/proj-1/milestones.ics`);
+  const res = await fetchAs('VD', `${BASE_URL}/projects/proj-1/milestones.ics`);
   assert.equal(res.ok, true);
   const type = res.headers.get('content-type') || '';
   assert.ok(type.includes('text/calendar'), `content-type var ${type}`);
@@ -113,7 +105,7 @@ test('ImplPlan: milestones.ics är giltig ICS med VEVENT per milstolpe', async (
   assert.ok(ics.includes('END:VCALENDAR'));
   assert.ok(ics.includes('\r\n'), 'ICS radavslut måste vara CRLF');
 
-  const projRes = await fetch(`${BASE_URL}/projects`);
+  const projRes = await fetchAs('VD', `${BASE_URL}/projects`);
   const { projects } = await projRes.json();
   const proj1 = projects.find((p) => p.id === 'proj-1');
   const milestoneCount = proj1.phases.reduce(
@@ -125,20 +117,21 @@ test('ImplPlan: milestones.ics är giltig ICS med VEVENT per milstolpe', async (
 });
 
 test('ImplPlan: risks & issues CRUD (RAID-light)', async () => {
+  // PL äger proj-3 och hanterar risker/issues.
   // Seedade poster
-  const riskRes = await fetch(`${BASE_URL}/projects/proj-3/risks`);
+  const riskRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/proj-3/risks`);
   assert.equal(riskRes.ok, true);
   const seededRisks = await riskRes.json();
   assert.ok(seededRisks.length >= 2, 'seeden ska ha risker för proj-3');
   assert.ok(seededRisks[0].owner_name !== undefined);
 
-  const issueRes = await fetch(`${BASE_URL}/projects/proj-3/issues`);
+  const issueRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/proj-3/issues`);
   assert.equal(issueRes.ok, true);
   const seededIssues = await issueRes.json();
   assert.ok(seededIssues.length >= 1);
 
   // CRUD risk
-  const createRes = await fetch(`${BASE_URL}/projects/proj-3/risks`, {
+  const createRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/proj-3/risks`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Testrisk', description: 'Skapad av test', likelihood: 'HIGH', impact: 'LOW' })
@@ -147,7 +140,7 @@ test('ImplPlan: risks & issues CRUD (RAID-light)', async () => {
   const created = await createRes.json();
   assert.equal(created.status, 'OPEN');
 
-  const putRes = await fetch(`${BASE_URL}/risks/${created.id}`, {
+  const putRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/risks/${created.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status: 'CLOSED' })
@@ -156,21 +149,21 @@ test('ImplPlan: risks & issues CRUD (RAID-light)', async () => {
   const closed = await putRes.json();
   assert.equal(closed.status, 'CLOSED');
 
-  const delRes = await fetch(`${BASE_URL}/risks/${created.id}`, { method: 'DELETE' });
+  const delRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/risks/${created.id}`, { method: 'DELETE' });
   assert.equal(delRes.ok, true);
-  const afterDel = await fetch(`${BASE_URL}/projects/proj-3/risks`);
+  const afterDel = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/proj-3/risks`);
   const afterList = await afterDel.json();
   assert.ok(!afterList.some((r) => r.id === created.id));
 
   // CRUD issue (CLOSED sätter resolved_at)
-  const createIssue = await fetch(`${BASE_URL}/projects/proj-3/issues`, {
+  const createIssue = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/proj-3/issues`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ title: 'Testissue', severity: 'HIGH' })
   });
   assert.equal(createIssue.status, 201);
   const createdIssue = await createIssue.json();
-  const closeIssue = await fetch(`${BASE_URL}/issues/${createdIssue.id}`, {
+  const closeIssue = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/issues/${createdIssue.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ status: 'CLOSED' })
@@ -178,11 +171,12 @@ test('ImplPlan: risks & issues CRUD (RAID-light)', async () => {
   const closedIssue = await closeIssue.json();
   assert.equal(closedIssue.status, 'CLOSED');
   assert.ok(closedIssue.resolved_at, 'resolved_at saknas vid CLOSE');
-  await fetch(`${BASE_URL}/issues/${createdIssue.id}`, { method: 'DELETE' });
+  await fetchAs('PROJEKTLEDARE', `${BASE_URL}/issues/${createdIssue.id}`, { method: 'DELETE' });
 });
 
 test('ImplPlan: updated_at uppdateras vid work item-ändring', async () => {
-  const res = await fetch(`${BASE_URL}/projects`);
+  // PL äger proj-3 och redigerar aktiviteter.
+  const res = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects`);
   const { projects, flatWorkItems } = await res.json();
   const proj = projects.find((p) => p.id === 'proj-3');
   const item = flatWorkItems.find((w) => w.project_id === 'proj-3' && !w.is_milestone);
@@ -190,20 +184,20 @@ test('ImplPlan: updated_at uppdateras vid work item-ändring', async () => {
 
   const before = proj.updated_at;
   await sleep(1100); // datetime('now') har 1s-upplösning
-  const putRes = await fetch(`${BASE_URL}/projects/work-items/${item.id}`, {
+  const putRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/work-items/${item.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ progress: Math.min(100, (item.progress || 0) + 1) })
   });
   assert.equal(putRes.ok, true);
 
-  const afterRes = await fetch(`${BASE_URL}/projects`);
+  const afterRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects`);
   const { projects: afterProjects } = await afterRes.json();
   const after = afterProjects.find((p) => p.id === 'proj-3').updated_at;
   assert.notEqual(after, before, 'updated_at uppdaterades inte');
 
   // Återställ progress
-  await fetch(`${BASE_URL}/projects/work-items/${item.id}`, {
+  await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects/work-items/${item.id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ progress: item.progress })
@@ -211,11 +205,12 @@ test('ImplPlan: updated_at uppdateras vid work item-ändring', async () => {
 });
 
 test('ImplPlan: decisions stödjer project_id-filter', async () => {
-  const allRes = await fetch(`${BASE_URL}/decisions`);
+  // VD ser alla seedade beslut (andra roller ser bara egna projekt).
+  const allRes = await fetchAs('VD', `${BASE_URL}/decisions`);
   const all = await allRes.json();
   assert.ok(all.length >= 5);
 
-  const filteredRes = await fetch(`${BASE_URL}/decisions?project_id=proj-1`);
+  const filteredRes = await fetchAs('VD', `${BASE_URL}/decisions?project_id=proj-1`);
   const filtered = await filteredRes.json();
   assert.ok(filtered.length >= 1);
   assert.ok(filtered.every((d) => d.project_id === 'proj-1'));

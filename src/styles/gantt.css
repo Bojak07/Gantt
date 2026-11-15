@@ -403,7 +403,7 @@
 }
 
 /* Dagens period (dag/vecka/månad) får en svag markering */
-.grid-column-current { background: rgba(66, 26, 79, 0.045); }
+.grid-column-current { background: color-mix(in srgb, var(--user-accent) 5%, transparent); }
 .timeline-header-bottom-cell.is-current { color: var(--primary); font-weight: 800; background: var(--accent-light); }
 
 .timeline-header-top-cell,
@@ -415,7 +415,7 @@
   bottom: 0;
   width: 2px;
   margin-left: -1px; /* linjen centreras på positionen */
-  background: #ef4444;
+  background: var(--user-accent-today);
   z-index: 15;
   pointer-events: none;
 }
@@ -426,7 +426,7 @@
   top: 2px;
   left: 50%;
   transform: translateX(-50%);
-  background: #ef4444;
+  background: var(--user-accent-today);
   color: #fff;
   font-size: 8px;
   font-weight: 800;
@@ -450,7 +450,7 @@
   width: 100%;
 }
 
-/* Gantt Task Bars with State Gradients */
+/* Gantt Task Bars — färgas per projekt/team via --bar-color (sätts inline) */
 .gantt-bar-item {
   position: absolute;
   height: 22px;
@@ -462,17 +462,14 @@
   z-index: 5;
   display: flex;
   align-items: center;
+  background: linear-gradient(135deg, var(--bar-color, #64748b) 0%, var(--bar-color-light, var(--bar-color, #64748b)) 100%);
+  border: 1px solid color-mix(in srgb, var(--bar-color, #64748b) 55%, transparent);
 }
 
 .gantt-bar-item:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.35);
 }
-
-/* R/G/Y status-färg (kanonisk) */
-.gantt-bar-green { background: linear-gradient(135deg, #059669 0%, #10b981 100%); border: 1px solid rgba(16, 185, 129, 0.6); }
-.gantt-bar-yellow { background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%); border: 1px solid rgba(245, 158, 11, 0.6); }
-.gantt-bar-red { background: linear-gradient(135deg, #dc2626 0%, #ef4444 100%); border: 1px solid rgba(239, 68, 68, 0.6); }
 
 .gantt-bar-progress {
   position: absolute;
@@ -499,7 +496,7 @@
   height: 10px;
   border-radius: 3px;
   z-index: 6;
-  background: var(--color-project);
+  background: var(--bar-color, var(--color-project));
 }
 
 .gantt-bracket-project::before, .gantt-bracket-project::after {
@@ -510,7 +507,7 @@
   height: 0;
   border-left: 4px solid transparent;
   border-right: 4px solid transparent;
-  border-top: 5px solid var(--color-project);
+  border-top: 5px solid var(--bar-color, var(--color-project));
 }
 .gantt-bracket-project::before { left: 0; }
 .gantt-bracket-project::after { right: 0; }
@@ -520,7 +517,7 @@
   height: 8px;
   border-radius: 2px;
   z-index: 6;
-  background: var(--color-phase);
+  background: var(--bar-color, var(--color-phase));
 }
 
 .gantt-bracket-phase::before, .gantt-bracket-phase::after {
@@ -531,7 +528,7 @@
   height: 0;
   border-left: 3px solid transparent;
   border-right: 3px solid transparent;
-  border-top: 4px solid var(--color-phase);
+  border-top: 4px solid var(--bar-color, var(--color-phase));
 }
 .gantt-bracket-phase::before { left: 0; }
 .gantt-bracket-phase::after { right: 0; }
@@ -556,6 +553,8 @@
 
 /* Milstolpe: egen mörk/neutral diamantfärg, skiljer sig från aktivitetsstaplarna */
 .milestone-neutral { background: linear-gradient(135deg, #1e293b 0%, #475569 100%); border: 2px solid var(--bg-primary); }
+/* Milstolpe klar: grön border */
+.milestone-done { background: linear-gradient(135deg, #166534 0%, #22c55e 100%); border: 2px solid #4ade80; }
 
 /* SVG Dependencies Overlay */
 .gantt-svg-overlay {
@@ -705,10 +704,9 @@
 }
 
 .plan-legend > span { display: inline-flex; align-items: center; gap: 6px; }
-.legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
-.legend-green { background: var(--status-green); }
-.legend-yellow { background: #f59e0b; }
-.legend-red { background: var(--status-red); }
+.legend-swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.legend-swatch-a { background: #4f46e5; }
+.legend-swatch-b { background: #0e7490; }
 .legend-diamond { width: 9px; height: 9px; transform: rotate(45deg); background: #334155; display: inline-block; border-radius: 2px; }
 .legend-arrow { color: var(--accent-pop); font-size: 12px; }
 
@@ -884,4 +882,114 @@
 .dep-chip-remove:hover {
   background: var(--status-red-bg);
   color: var(--status-red);
+}
+
+/* ===== Resursförslag (WorkItemModal) ===== */
+.capacity-suggestions {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+.suggestion-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.suggestion-subhead > i {
+  color: var(--primary);
+}
+
+.suggestion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.suggestion-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+}
+
+.suggestion-row:hover {
+  background: var(--bg-secondary);
+}
+
+.suggestion-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.suggestion-team-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.suggestion-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.suggestion-name small {
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.suggestion-reason {
+  flex: 1;
+  text-align: right;
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.suggestion-assign {
+  border: 1px solid var(--primary);
+  background: transparent;
+  color: var(--primary);
+  border-radius: var(--radius-full);
+  padding: 2px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.suggestion-assign:hover {
+  background: var(--primary);
+  color: #fff;
 }
