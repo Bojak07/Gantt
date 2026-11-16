@@ -4,9 +4,14 @@ Verktyg som ersätter Excel för planering, uppföljning och presentation av pro
 Modern, clean design (inspiration: Monday.com) — få huvudvyer, konsekventa knappar och
 färger, låg komplexitet.
 
-**Fyra huvudvyer:** Portfölj · Plan · Resurser · Management
+**Fem huvudvyer:** Start · Portfölj · Plan · Resurser · Management
 (Plan stöder eget projekturval; Resurser och Management använder valt projekt.
 Presentation är ingen huvudvy — den startas via knappen **Starta presentation** i Management.)
+Startsidan visas efter inloggning och anpassar välkomsttext, sammanfattning och
+genvägar efter användarens roll. Växla mellan Lightfall, Beams · Ember och
+Ghost Fibers · Ember från React Bits med bakgrundsväljaren; valet sparas per
+konto. Effekterna respekterar inställningen för reducerad rörelse. Se
+`THIRD_PARTY_NOTICES.txt` för licensinformation.
 
 **Status är alltid Röd/Gul/Grön** (RED/YELLOW/GREEN) för projekt och aktiviteter.
 Progress är ett eget %fält (0 % = ej startad, 100 % = klar).
@@ -139,8 +144,10 @@ Seed-datan täcker allt: 4 projekt i olika R/G/Y-statusar, faser, aktiviteter
 med budget, ≥2 beroenden, milstolpar, full resurshierarki (Domain → Tribe →
 Team → Resurs), risker, problem och beslutslogg.
 
-1. **Portfölj (0:00)** — Öppna http://localhost:8080. Se projektkort med
-   R/G/Y-badge, aktuell fas, nästa milstolpe (auto), total budget och
+1. **Start (0:00)** — Logga in och se användarnamn, roll, en rollanpassad
+   översikt och genvägar till de vyer du har behörighet till.
+2. **Portfölj (0:30)** — Se projektkort med R/G/Y-badge, aktuell fas,
+   nästa milstolpe (auto), total budget och
    "senast uppdaterad". Sök i fältet, filtrera på status eller fas.
    Klicka **"Nytt projekt"**, fyll i minimalt fältuppsättning, spara —
    projektet syns i listan. Klicka på ett projektkort → öppnar projektet.

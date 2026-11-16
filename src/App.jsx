@@ -9,6 +9,8 @@ import ManagementView from './components/management/ManagementView.jsx';
 import PresentationView from './components/presentation/PresentationView.jsx';
 import ShareView from './components/share/ShareView.jsx';
 import AccountPanel from './components/common/AccountPanel.jsx';
+import DashboardView from './components/dashboard/DashboardView.jsx';
+import { canAccessView } from './utils/navigation.js';
 
 export default function App() {
   // Extern delad länk: standalone read-only vy, ingen app-context
@@ -21,15 +23,7 @@ export default function App() {
   // Säkerställ att aktuell vy är tillåten för inloggad roll (t.ex. efter kontoväxling).
   useEffect(() => {
     if (!user) return;
-    const role = user.role;
-    const allowed = {
-      portfolio: true,
-      plan: true,
-      resources: role === 'VD' || role === 'CHEF',
-      management: role === 'VD' || role === 'CHEF' || role === 'PROJEKTLEDARE',
-      presentation: role === 'VD' || role === 'CHEF' || role === 'PROJEKTLEDARE'
-    };
-    if (!allowed[currentView]) setCurrentView('portfolio');
+    if (!canAccessView(currentView, user.role)) setCurrentView('dashboard');
   }, [user, currentView, setCurrentView]);
 
   if (!authReady) return <div className="account-gate">Laddar…</div>;
@@ -40,6 +34,7 @@ export default function App() {
     <div className="app-container">
       <Header />
       <main className="main-content">
+        {currentView === 'dashboard' && <DashboardView />}
         {currentView === 'portfolio' && <PortfolioView />}
         {currentView === 'plan' && <PlanView />}
         {currentView === 'resources' && <ResourcesView />}

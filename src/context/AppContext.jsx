@@ -6,7 +6,7 @@ import { formatMoney as formatMoneyUtil, formatMoneyCompact as formatMoneyCompac
 const AppContext = createContext();
 
 export function AppProvider({ children }) {
-  const [currentView, setCurrentView] = useState('portfolio');
+  const [currentView, setCurrentView] = useState('dashboard');
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
@@ -29,6 +29,10 @@ export function AppProvider({ children }) {
   const saveGanttPreferences = useCallback((gantt) => savePreferencesPatch({ gantt }), [savePreferencesPatch]);
   const saveAccent = useCallback((accent) => savePreferencesPatch({ accent }), [savePreferencesPatch]);
   const saveCurrency = useCallback((currency) => savePreferencesPatch({ currency }), [savePreferencesPatch]);
+  const saveDashboardBackground = useCallback(
+    (dashboardBackground) => savePreferencesPatch({ dashboardBackground }),
+    [savePreferencesPatch]
+  );
 
   // Valuta + fast växelkurs (basvaluta USD). Belopp i DB:en är alltid USD.
   const currency = preferences.currency || 'USD';
@@ -146,7 +150,8 @@ export function AppProvider({ children }) {
   return (
     <AppContext.Provider
       value={{
-        user, authReady, setupRequired, loadSession, preferences, saveGanttPreferences, saveAccent, preferencesReady,
+        user, authReady, setupRequired, loadSession, preferences, saveGanttPreferences, saveAccent,
+        saveDashboardBackground, preferencesReady,
         currency, saveCurrency, fx, formatMoney, formatMoneyCompact,
         canManageAccounts, canManageProjects, canEditActivities, canManageAssignments,
         canManageRisks, canManageDecisions, canManageResources,

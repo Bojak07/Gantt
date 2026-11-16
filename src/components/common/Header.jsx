@@ -2,13 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import AccountPanel, { ROLE_NAMES } from './AccountPanel.jsx';
 import SettingsPanel from './SettingsPanel.jsx';
-
-const NAV_ITEMS = [
-  { id: 'portfolio', label: 'Portfölj', icon: 'fa-table-cells-large', hint: 'Alla projekt i översikt', roles: ['VD', 'CHEF', 'PROJEKTLEDARE', 'SALJARE'] },
-  { id: 'plan', label: 'Plan', icon: 'fa-chart-gantt', hint: 'Tidslinje med faser, aktiviteter och milstolpar', roles: ['VD', 'CHEF', 'PROJEKTLEDARE', 'SALJARE'] },
-  { id: 'resources', label: 'Resurser', icon: 'fa-users', hint: 'Personer, team och beläggning', roles: ['VD', 'CHEF'] },
-  { id: 'management', label: 'Management', icon: 'fa-gauge-high', hint: 'Status, risker och beslut', roles: ['VD', 'CHEF', 'PROJEKTLEDARE'] }
-];
+import { VIEW_ITEMS } from '../../utils/navigation.js';
 
 export default function Header() {
   const {
@@ -35,12 +29,12 @@ export default function Header() {
     }
   };
 
-  const showProjectPicker = currentView !== 'portfolio' && currentView !== 'plan';
+  const showProjectPicker = !['dashboard', 'portfolio', 'plan'].includes(currentView);
 
   return (
     <header className="app-header">
       <div className="header-left">
-        <button type="button" className="brand-wrapper" onClick={() => setCurrentView('portfolio')} title="Till portföljen">
+        <button type="button" className="brand-wrapper" onClick={() => setCurrentView('dashboard')} title="Till startsidan">
           <span className="brand-icon">
             <i className="fa-solid fa-layer-group"></i>
           </span>
@@ -48,7 +42,7 @@ export default function Header() {
         </button>
 
         <nav className="nav-tabs" role="tablist" aria-label="Huvudvyer">
-          {NAV_ITEMS.filter((item) => item.roles.includes(user?.role)).map((item) => (
+          {VIEW_ITEMS.filter((item) => item.inHeader && item.roles.includes(user?.role)).map((item) => (
             <button
               key={item.id}
               type="button"
