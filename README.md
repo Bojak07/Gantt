@@ -4,8 +4,9 @@ Verktyg som ersätter Excel för planering, uppföljning och presentation av pro
 Modern, clean design (inspiration: Monday.com) — få huvudvyer, konsekventa knappar och
 färger, låg komplexitet.
 
-**Fem huvudvyer:** Portfölj · Plan · Resurser · Management · Presentation
-(Plan stöder eget projekturval; Resurser, Management och Presentation använder valt projekt).
+**Fyra huvudvyer:** Portfölj · Plan · Resurser · Management
+(Plan stöder eget projekturval; Resurser och Management använder valt projekt.
+Presentation är ingen huvudvy — den startas via knappen **Starta presentation** i Management.)
 
 **Status är alltid Röd/Gul/Grön** (RED/YELLOW/GREEN) för projekt och aktiviteter.
 Progress är ett eget %fält (0 % = ej startad, 100 % = klar).
@@ -100,6 +101,10 @@ och **Ansvarig**. Status visas med gröna, gula och röda prickar.
 Fäll ut eller ihop grupper i tidslinjens verktygsrad.
 Kalenderexport visas när exakt ett projekt är valt.
 
+**Egna färger:** i **Inställningar** väljer du accentfärg (används för
+"IDAG"-markeringen och UI-accenter). Projekt- och teamfärger fördelas
+automatiskt och används i Gantt-staplar. Valet sparas per användare.
+
 För administratörer och redigerare:
 
 - Dra vänster/höger kant för att ändra enbart start/slut.
@@ -145,14 +150,18 @@ Team → Resurs), risker, problem och beslutslogg.
    Filter: status (R/G/Y), team, nivå (projekt/fas/aktivitet).
    Lägg till aktivitet via **"Ny aktivitet"** (start, slut, progress, budget,
    status, ansvarig). Milstolpar ritas med egen symbol (diamant) som skiljer
-   sig från aktivitetsstaplar.
+   sig från aktivitetsstaplar. En milstolpe har status **Ej påbörjad**/**Klar**
+   (inte progress-%); diamantens border är vit tills den blir grön när
+   milstolpen är klar — automatiskt när alla dess direkta föregångare når 100 %.
 3. **Beroenden (3:00)** — Aktiverade beroenden ("blocked by/depends on")
    visas som pilar/linjer i Gantt och som kolumn i tabellen. Seed-datan
    innehåller minst 2 beroenden; lägg till fler via **"Beroenden"**.
 4. **Resurser (4:00)** — Hierarkin **Domain → Tribe → Team → Resurs** visas
    som trädet till vänster. Tabellen summerar behov per team över tid
    (utnyttjande % med R/G/Y-färgläggning). Tilldela person/team till
-   aktiviteter via aktivitetens modal.
+   aktiviteter via aktivitetens modal. Vid tilldelning visas förslag på
+   personer/team baserade på ledig kapacitet (mest ledig först), med orsak
+   t.ex. "40 % ledig v. 12–14".
 5. **Management (5:00)** — Dashboard: statusfördelning (R/G/Y), nästa
    milstolpar, topp risker & problem, topp beroenden och resursläge per team.
    Beslutslogg nedan — **"Logga beslut"** (beslut, datum, ansvarig).
@@ -234,7 +243,7 @@ Share-vyn renderas av samma React-app på rutorna `/share/:token`
 ## Tester & verifiering
 
 ```bash
-npm test                 # 30 tester, separat tillfällig databas och isolerade API-portar
+npm test                 # 44 tester, separat tillfällig databas och isolerade API-portar
 node scripts/smoke.mjs   # Live-smoke: startar servern, kollar nyckel-API:t
 npm run build            # Vite-produktionsbygge
 ```
