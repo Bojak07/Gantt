@@ -7,12 +7,14 @@ Se `README.md` för aktuellt tillstånd, funktioner och demo-inloggningar.
 
 - **Kontextstörning (agenten crashade ×2 2026-09-29):** ett grep utan tight
   include_pattern matchade den minifierade `dist/assets/index-*.js`-bundle → ett enda
-  resultat ≈ 50k+ token > 131k-kontexten. REGEL: grep ALDRIG i dist/; include_pattern =
+  resultat ≈ 50k+ token. REGEL: grep ALDRIG i dist/; include_pattern =
   exakt relativ sökväg (t.ex. `src/components/plan/PlanView.jsx`); wildcardar
   (`src/**/*.jsx`) matchar INTE på denna maskin; läsning i linjeintervall
-  (start_line/end_line) hellre än hel fil. Token-budget ~131k, fem andra personer kan
-  prompta parallellt → batcha verktygsanrop, håll output liten. Inga subagenter
-  (instabla — användarens order).
+  (start_line/end_line) hellre än hel fil.
+  - **Selfhostade modeller:** token-budget ~131k, två personer kan prompta
+    parallellt → batcha verktygsanrop, håll output liten.
+  - **Cloud-modeller:** behöver inte oroa sig om token-budgeten.
+  - Inga subagenter (instabla — användarens order).
 - Rebuilda frontend-containern efter varje frontend-ändring
   (`docker compose up -d --build frontend`), annars testar du mot gammal dist.
 - CDP: programmatiskt `.click()` klickar GENOM overlays — för "kan inte trycka"-
