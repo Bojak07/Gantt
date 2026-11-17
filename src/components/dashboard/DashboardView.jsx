@@ -46,12 +46,17 @@ export default function DashboardView() {
   const role = user?.role;
   const roleIntro = ROLE_INTROS[role] || ROLE_INTROS.SALJARE;
   const projects = projectsData.projects;
+  const people = hierarchyData.people;
   const roleViews = VIEW_ITEMS.filter((item) => item.id !== 'dashboard' && item.roles.includes(role));
-  const statusCounts = ['RED', 'YELLOW'].map((status) => ({
-    label: STATUS_LABELS[status],
-    value: projects.filter((project) => project.status === status).length,
-    status
-  }));
+  const statusCounts = ['RED', 'YELLOW'].map((status) => {
+    const items = projects.filter((project) => project.status === status);
+    return {
+      label: STATUS_LABELS[status],
+      value: items.length,
+      status,
+      items
+    };
+  });
   const roleMetric = role === 'VD' || role === 'CHEF'
     ? { label: 'Medarbetare', value: hierarchyData.people.length, icon: 'fa-users' }
     : role === 'PROJEKTLEDARE'
@@ -66,6 +71,63 @@ export default function DashboardView() {
     if (viewId === 'presentation') setSelectedProjectId(null);
     setCurrentView(viewId);
   };
+
+  // Detaljlistor som visas när man håller pekaren (eller fokus) över ett statistikfält.
+  const projectDetail = (
+    <ul className="dashboard-stat-list">
+      {projects.length === 0 && <li className="dashboard-stat-empty">Inga projekt</li>}
+      {projects.map((project) => (
+        <li key={project.id} className="dashboard-stat-item">
+          <span className={`status-dot status-dot-${(project.status || 'YELLOW').toLowerCase()}`}></span>
+          <span className="dashboard-stat-item-name">{project.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const statusDetail = (status, items) => (
+    <ul className="dashboard-stat-list">
+      {items.length === 0 && (
+        <li className="dashboard-stat-empty">Inga {status === 'RED' ? 'röda' : 'gula'} projekt</li>
+      )}
+      {items.map((project) => (
+        <li key={project.id} className="dashboard-stat-item">
+          <span className={`status-dot status-dot-${status.toLowerCase()}`}></span>
+          <span className="dashboard-stat-item-name">{project.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const roleMetricDetail = role === 'VD' || role === 'CHEF' ? (
+    <ul className="dashboard-stat-list dashboard-stat-list-avatars">
+      {people.length === 0 && <li className="dashboard-stat-empty">Inga medarbetare</li>}
+      {people.map((person) => (
+        <li key={person.id} title={`${person.name} — ${person.role}`}>
+          <span className="avatar">{person.avatar_initials || '?'}</span>
+        </li>
+      ))}
+    </ul>
+  ) : role === 'PROJEKTLEDARE' ? (
+    <ul className="dashboard-stat-list">
+      {decisions.length === 0 && <li className="dashboard-stat-empty">Inga beslut</li>}
+      {decisions.slice(0, 6).map((decision) => (
+        <li key={decision.id} className="dashboard-stat-item">
+          <span className="dashboard-stat-item-name">{decision.title}</span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <ul className="dashboard-stat-list">
+      {projects.length === 0 && <li className="dashboard-stat-empty">Inga projekt</li>}
+      {projects.map((project) => (
+        <li key={project.id} className="dashboard-stat-item dashboard-stat-item-budget">
+          <span className="dashboard-stat-item-name">{project.name}</span>
+          <span className="dashboard-stat-item-sub">{formatMoney(project.totalBudget)}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="dashboard-view">
@@ -86,19 +148,34 @@ export default function DashboardView() {
         </section>
 
         <section className="dashboard-stats" aria-label="Översikt">
-          <article className="dashboard-stat">
-            <span className="dashboard-stat-icon"><i className="fa-solid fa-folder-open" aria-hidden="true"></i></span>
-            <div><strong>{projects.length}</strong><span>Projekt</span></div>
+          <article className="dashboard-stat" tabIndex={0}>
+            <div className="dashboard-stat-head">
+              <span className="dashboard-stat-icon"><i className="fa-solid fa-folder-open" aria-hidden="true"></i></span>
+              <div><strong>{projects.length}</strong><span>Projekt</span></div>
+            </div>
+            <div className="dashboard-stat-detail">
+              <div className="dashboard-stat-detail-inner">{projectDetail}</div>
+            </div>
           </article>
           {statusCounts.map((stat) => (
-            <article className={`dashboard-stat dashboard-stat-${stat.status.toLowerCase()}`} key={stat.status}>
-              <span className="dashboard-stat-icon"><i className={`fa-solid ${stat.status === 'RED' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i></span>
-              <div><strong>{stat.value}</strong><span>{stat.label}</span></div>
+            <article className={`dashboard-stat dashboard-stat-${stat.status.toLowerCase()}`} key={stat.status} tabIndex={0}>
+              <div className="dashboard-stat-head">
+                <span className="dashboard-stat-icon"><i className={`fa-solid ${stat.status === 'RED' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i></span>
+                <div><strong>{stat.value}</strong><span>{stat.label}</span></div>
+              </div>
+              <div className="dashboard-stat-detail">
+                <div className="dashboard-stat-detail-inner">{statusDetail(stat.status, stat.items)}</div>
+              </div>
             </article>
           ))}
-          <article className="dashboard-stat">
-            <span className="dashboard-stat-icon"><i className={`fa-solid ${roleMetric.icon}`} aria-hidden="true"></i></span>
-            <div><strong>{roleMetric.value}</strong><span>{roleMetric.label}</span></div>
+          <article className="dashboard-stat" tabIndex={0}>
+            <div className="dashboard-stat-head">
+              <span className="dashboard-stat-icon"><i className={`fa-solid ${roleMetric.icon}`} aria-hidden="true"></i></span>
+              <div><strong>{roleMetric.value}</strong><span>{roleMetric.label}</span></div>
+            </div>
+            <div className="dashboard-stat-detail">
+              <div className="dashboard-stat-detail-inner">{roleMetricDetail}</div>
+            </div>
           </article>
         </section>
 
