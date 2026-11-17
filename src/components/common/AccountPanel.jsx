@@ -2,14 +2,39 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext.jsx';
 import { api } from '../../services/api.js';
+import Beams from '../dashboard/Beams.jsx';
+import GhostFibers from '../dashboard/GhostFibers.jsx';
+import Lightfall from '../dashboard/Lightfall.jsx';
 export const ROLE_NAMES = { VD: 'VD', CHEF: 'Chef', PROJEKTLEDARE: 'Projektledare', SALJARE: 'Säljare' };
+
+const BACKGROUND_OPTIONS = [
+  { id: 'lightfall', label: 'Lightfall' },
+  { id: 'beams-ember', label: 'Beams · Ember' },
+  { id: 'ghost-fibers-ember', label: 'Ghost Fibers · Ember' }
+];
+const BACKGROUND_STORAGE_KEY = 'zupaviz-login-background';
+
+function getStoredBackground() {
+  try {
+    const stored = window.localStorage.getItem(BACKGROUND_STORAGE_KEY);
+    return BACKGROUND_OPTIONS.some((option) => option.id === stored) ? stored : 'lightfall';
+  } catch {
+    return 'lightfall';
+  }
+}
 
 export default function AccountPanel({ onClose }) {
   const { user, setupRequired, loadSession, error: appError } = useApp();
   const [name, setName] = useState(''), [username, setUsername] = useState(''), [password, setPassword] = useState('');
   const [role, setRole] = useState('SALJARE'), [users, setUsers] = useState([]);
   const [error, setError] = useState(''), [busy, setBusy] = useState(false), [success, setSuccess] = useState('');
+  const [background, setBackground] = useState(getStoredBackground);
   const managing = Boolean(user);
+  const handleBackgroundChange = (event) => {
+    const value = event.target.value;
+    setBackground(value);
+    try { window.localStorage.setItem(BACKGROUND_STORAGE_KEY, value); } catch { /* localStorage ej tillgängligt */ }
+  };
   useEffect(() => { if (user?.role === 'VD') api.getUsers().then(setUsers).catch(err => setError(err.message)); }, [user]);
   const submit = async e => {
     e.preventDefault(); setBusy(true); setError(''); setSuccess('');
@@ -27,9 +52,92 @@ export default function AccountPanel({ onClose }) {
     try { await api.switchRole(id); window.location.reload(); }
     catch (err) { setError(err.message); setBusy(false); }
   };
+  const backgroundElement = background === 'beams-ember' ? (
+    <Beams
+      color="#ff8a4c"
+      beamWidth={140}
+      rotation={20}
+      speed={0.6}
+      waveLength={233}
+      depth={1}
+      sharpness={0.6}
+      fillLight={0.2}
+      glow={0.85}
+      brightness={1.6}
+      grain={0.35}
+      mouseInteraction
+      mouseStrength={0.6}
+      intro
+      fade={0.2}
+      opacity={0.72}
+      lightMode
+      quality={0.6}
+      dpr={1.25}
+    />
+  ) : background === 'ghost-fibers-ember' ? (
+    <GhostFibers
+      glowColor="#ea580c"
+      lineColor="#9a3412"
+      secondaryColor="#be123c"
+      gradient="depth"
+      layers={2}
+      waves={1}
+      twist={0.9}
+      volume={0.7}
+      spread={1}
+      rotation={8}
+      perspective={0.65}
+      threads={36}
+      density={0.65}
+      thickness={1}
+      fiberStyle="dashes"
+      foldGlow={1}
+      speed={0.7}
+      flow={0.9}
+      rollSpeed={0.15}
+      depthOfField={0.65}
+      particles={0.3}
+      sparkle={0.7}
+      glow={0.8}
+      brightness={1}
+      vignette={0.3}
+      grain={0.06}
+      mouseInteraction
+      mouseStrength={1}
+      pulseOnClick
+      intro
+      lightMode
+      dpr={0.85}
+    />
+  ) : (
+    <Lightfall
+      colors={['#421a4f', '#8b5cf6', '#60a5fa']}
+      speed={0.2}
+      streakCount={6}
+      streakWidth={0.8}
+      streakLength={1.4}
+      glow={0.8}
+      density={0.7}
+      twinkle={0.5}
+      zoom={2.4}
+      backgroundGlow={0}
+      headGlow={0.7}
+      depth={0.8}
+      bloom={0.3}
+      opacity={0.65}
+      mouseInteraction
+      mouseStrength={0.3}
+      holdToWarp={false}
+      intro
+      lightMode
+      dpr={1.5}
+    />
+  );
+
   // Portal till body: headerns backdrop-filter gör annars headern till
   // containing block för position:fixed, och modalen centreras fel.
   return createPortal(<div className={managing ? 'modal-overlay' : 'account-gate'} onClick={managing ? onClose : undefined}>
+    {!managing && <div className="login-background" aria-hidden="true">{backgroundElement}</div>}
     <section className="modal-card account-card" role={managing ? 'dialog' : undefined} aria-modal={managing || undefined} aria-label={managing ? 'Konton' : 'Inloggning'} onClick={e => e.stopPropagation()}>
       <div className="modal-header"><h2>{managing ? 'Konton' : setupRequired ? 'Skapa administratörskonto' : 'Logga in'}</h2>{managing && <button className="btn btn-icon" onClick={onClose} aria-label="Stäng konton">×</button>}</div>
       <div className="modal-body">
@@ -58,5 +166,16 @@ export default function AccountPanel({ onClose }) {
         </>}
       </div>
     </section>
+    {!managing && (
+      <label className="login-background-picker">
+        <span><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Testa bakgrund</span>
+        <select value={background} onChange={handleBackgroundChange}>
+          {BACKGROUND_OPTIONS.map((option) => (
+            <option value={option.id} key={option.id}>{option.label}</option>
+          ))}
+        </select>
+        <small>Sparas lokalt</small>
+      </label>
+    )}
   </div>, document.body);
 }

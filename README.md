@@ -8,10 +8,11 @@ färger, låg komplexitet.
 (Plan stöder eget projekturval; Resurser och Management använder valt projekt.
 Presentation är ingen huvudvy — den startas via knappen **Starta presentation** i Management.)
 Startsidan visas efter inloggning och anpassar välkomsttext, sammanfattning och
-genvägar efter användarens roll. Växla mellan Lightfall, Beams · Ember och
-Ghost Fibers · Ember från React Bits med bakgrundsväljaren; valet sparas per
-konto. Effekterna respekterar inställningen för reducerad rörelse. Se
-`THIRD_PARTY_NOTICES.txt` för licensinformation.
+genvägar efter användarens roll. Inloggningsskärmen har en animerad bakgrund —
+växla mellan Lightfall, Beams · Ember och Ghost Fibers · Ember från React Bits
+med bakgrundsväljaren; valet sparas lokalt i webbläsaren. Effekterna respekterar
+inställningen för reducerad rörelse. Se `THIRD_PARTY_NOTICES.txt` för
+licensinformation.
 
 **Status är alltid Röd/Gul/Grön** (RED/YELLOW/GREEN) för projekt och aktiviteter.
 Progress är ett eget %fält (0 % = ej startad, 100 % = klar).
