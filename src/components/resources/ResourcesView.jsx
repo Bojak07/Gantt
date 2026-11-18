@@ -378,20 +378,15 @@ export default function ResourcesView() {
       <div className="resource-kpi-grid">
         <div className="kpi-card">
           <div className="kpi-header">
-            <span>Total tillgänglig kapacitet</span>
-            <i className="fa-solid fa-clock"></i>
+            <span>Kapacitet &amp; behov</span>
+            <i className="fa-solid fa-scale-balanced"></i>
           </div>
-          <div className="kpi-value">{summaryMetrics.totalCapacityHours.toLocaleString('sv-SE')} h</div>
-          <div className="kpi-subtitle">Bland {summaryMetrics.headcount} resurser</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-header">
-            <span>Planerat aktivitetsbehov</span>
-            <i className="fa-solid fa-list-check"></i>
+          <div className="kpi-value">
+            {summaryMetrics.totalDemandHours.toLocaleString('sv-SE')} h{' '}
+            <span className="kpi-value-sep">av</span>{' '}
+            {summaryMetrics.totalCapacityHours.toLocaleString('sv-SE')} h
           </div>
-          <div className="kpi-value">{summaryMetrics.totalDemandHours.toLocaleString('sv-SE')} h</div>
-          <div className="kpi-subtitle">Tilldelat till pågående projekt</div>
+          <div className="kpi-subtitle">Planerat av totalt · bland {summaryMetrics.headcount} resurser</div>
         </div>
 
         <div className={`kpi-card ${utilizationClass(summaryMetrics.avgUtilizationPct)}`}>
@@ -550,23 +545,6 @@ export default function ResourcesView() {
             </div>
           </div>
 
-          {/* Day-based working days & capacity context for the visible months */}
-          <div className="working-days-strip">
-            <span className="working-days-label">
-              <i className="fa-solid fa-calendar-day"></i>
-              Arbetsdagar &amp; baslinje 40 h/vecka
-            </span>
-            {monthCapacityContext.map((mc) => (
-              <span
-                key={mc.month}
-                className="working-days-chip"
-                title={`${mc.label} ${year}: ${mc.workingDays} arbetsdagar · ${mc.baseline40.toFixed(1)} h vid 40 h/vecka`}
-              >
-                <strong>{mc.label}</strong> {mc.workingDays} dagar · {Math.round(mc.baseline40)} h
-              </span>
-            ))}
-          </div>
-
           <div className="matrix-table-wrapper">
             <table className="matrix-table">
               <thead>
@@ -655,6 +633,9 @@ export default function ResourcesView() {
                           const tooltip = `${p.name} — ${m}\nBehov: ${mData.demandHours}h / Kapacitet: ${mData.capacityHours}h (${mData.utilizationPct}%)\n${
                             taskSummary ? `\nTilldelade aktiviteter:\n${taskSummary}` : '\nInga aktuella aktivitetstilldelningar'
                           }${canEdit ? '\n\n[Klicka på cellen för att justera kapacitet]' : ''}`;
+                          const barPct = mData.capacityHours > 0
+                            ? Math.min(100, (mData.demandHours / mData.capacityHours) * 100)
+                            : 0;
 
                           return (
                             <td key={m} className="util-cell">
@@ -667,6 +648,9 @@ export default function ResourcesView() {
                                 <span className="util-hours-sub">
                                   {Math.round(mData.demandHours)}/{mData.capacityHours}h
                                 </span>
+                              </div>
+                              <div className="util-bar-track" aria-hidden="true">
+                                <div className={`util-bar ${statusClass}`} style={{ height: `${barPct}%` }}></div>
                               </div>
                             </td>
                           );
@@ -759,23 +743,6 @@ export default function ResourcesView() {
             </div>
           </div>
 
-          {/* Day-based working days & capacity context for the visible months */}
-          <div className="working-days-strip">
-            <span className="working-days-label">
-              <i className="fa-solid fa-calendar-day"></i>
-              Arbetsdagar &amp; baslinje 40 h/vecka
-            </span>
-            {monthCapacityContext.map((mc) => (
-              <span
-                key={mc.month}
-                className="working-days-chip"
-                title={`${mc.label} ${year}: ${mc.workingDays} arbetsdagar · ${mc.baseline40.toFixed(1)} h vid 40 h/vecka`}
-              >
-                <strong>{mc.label}</strong> {mc.workingDays} wd · {mc.baseline40.toFixed(1)} h
-              </span>
-            ))}
-          </div>
-
           <div className="matrix-table-wrapper">
             <table className="matrix-table">
               <thead>
@@ -836,13 +803,20 @@ export default function ResourcesView() {
 
                       {visibleMonths.map((m) => {
                         const mData = tm.monthlyData[m] || { capacity: 0, demand: 0, utilizationPct: 0, status: 'OPTIMAL' };
+                        const statusClass = utilizationClass(mData.utilizationPct);
+                        const barPct = mData.capacity > 0
+                          ? Math.min(100, (mData.demand / mData.capacity) * 100)
+                          : 0;
                         return (
                           <td key={m} className="util-cell">
-                            <div className={`util-badge-box ${utilizationClass(mData.utilizationPct)}`}>
+                            <div className={`util-badge-box ${statusClass}`}>
                               <span>{mData.utilizationPct}%</span>
                               <span className="util-hours-sub">
                                 {Math.round(mData.demand)}/{mData.capacity}h
                               </span>
+                            </div>
+                            <div className="util-bar-track" aria-hidden="true">
+                              <div className={`util-bar ${statusClass}`} style={{ height: `${barPct}%` }}></div>
                             </div>
                           </td>
                         );
