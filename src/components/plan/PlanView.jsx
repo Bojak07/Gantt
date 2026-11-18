@@ -30,7 +30,7 @@ const normalizeStatus = (status) => {
 };
 
 export default function PlanView() {
-  const { projectsData, hierarchyData, planProjectId, setPlanProjectId, canEditActivities: canEdit, preferences, saveGanttPreferences, refreshAll, refreshProjects, addToast, formatMoney } = useApp();
+  const { projectsData, hierarchyData, planProjectId, setPlanProjectId, canEditActivities: canEdit, canSeeFinanceDetails, preferences, saveGanttPreferences, refreshAll, refreshProjects, addToast, formatMoney } = useApp();
   const saved = preferences.gantt || {};
   // Automatisk färgfördelning: palett i ordningsföljd per projekt respektive team
   const projectColorMap = useMemo(() => {
@@ -688,7 +688,7 @@ export default function PlanView() {
                 <th className="pt-num">Klart</th>
                 <th className="pt-person">Ansvarig</th>
                 <th className="pt-team">Team</th>
-                <th className="pt-num">Budget</th>
+                {canSeeFinanceDetails && <th className="pt-num">Budget</th>}
                 <th className="pt-num">Resursbehov (h)</th>
                 <th className="pt-status">Status</th>
                 <th className="pt-deps">Beror på</th>
@@ -697,7 +697,7 @@ export default function PlanView() {
             <tbody>
               {tableRows.length === 0 ? (
                 <tr>
-                  <td colSpan={10} className="pt-empty">
+                  <td colSpan={canSeeFinanceDetails ? 10 : 9} className="pt-empty">
                     Inga aktiviteter matchar filtren. Prova att rensa filtren.
                   </td>
                 </tr>
@@ -729,7 +729,7 @@ export default function PlanView() {
                       <td className="pt-num">{item.is_milestone ? (item.milestone_status === 'DONE' ? 'Klar' : 'Ej påbörjad') : `${item.progress || 0}%`}</td>
                       <td className="pt-person">{item.primaryAssignee || '–'}</td>
                       <td className="pt-team">{teams.length > 0 ? teams.join(', ') : '–'}</td>
-                      <td className="pt-num">{formatMoney(Number(item.budget) || 0)}</td>
+                      {canSeeFinanceDetails && <td className="pt-num">{formatMoney(Number(item.budget) || 0)}</td>}
                       <td className="pt-num">{item.allocatedHours || 0}</td>
                       <td className="pt-status">{getStatusBadge(item.status)}</td>
                       <td className="pt-deps">{predecessors.length > 0 ? predecessors.join(', ') : '–'}</td>

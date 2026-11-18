@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { api } from '../services/api.js';
 import { shade } from '../utils/colors.js';
 import { formatMoney as formatMoneyUtil, formatMoneyCompact as formatMoneyCompactUtil } from '../utils/formatters.js';
+import { hasCapability } from '../../shared/roles.js';
 
 const AppContext = createContext();
 
@@ -29,10 +30,6 @@ export function AppProvider({ children }) {
   const saveGanttPreferences = useCallback((gantt) => savePreferencesPatch({ gantt }), [savePreferencesPatch]);
   const saveAccent = useCallback((accent) => savePreferencesPatch({ accent }), [savePreferencesPatch]);
   const saveCurrency = useCallback((currency) => savePreferencesPatch({ currency }), [savePreferencesPatch]);
-  const saveDashboardBackground = useCallback(
-    (dashboardBackground) => savePreferencesPatch({ dashboardBackground }),
-    [savePreferencesPatch]
-  );
 
   // Valuta + fast växelkurs (basvaluta USD). Belopp i DB:en är alltid USD.
   const currency = preferences.currency || 'USD';
@@ -71,18 +68,19 @@ export function AppProvider({ children }) {
     }, 4000);
   }, []);
 
-  // Behörighetsflaggor per roll (speglar server/services/permissions.js).
   const role = user?.role;
-  const canManageAccounts = role === 'VD';
-  const canManageProjects = role === 'CHEF';
-  const canEditActivities = role === 'CHEF' || role === 'PROJEKTLEDARE';
-  const canManageAssignments = role === 'CHEF';
-  const canManageRisks = role === 'PROJEKTLEDARE';
-  const canManageDecisions = role === 'PROJEKTLEDARE';
-  const canManageResources = role === 'CHEF';
-  const canSeeManagement = role === 'VD' || role === 'CHEF' || role === 'PROJEKTLEDARE';
-  const canSeeResources = role === 'VD' || role === 'CHEF';
-  const canResetDemo = role === 'VD' || role === 'CHEF';
+  const canManageAccounts = hasCapability(role, 'accounts.manage');
+  const canManageProjects = hasCapability(role, 'project.create');
+  const canEditActivities = hasCapability(role, 'workitem.update');
+  const canManageAssignments = hasCapability(role, 'assignment.create');
+  const canManageRisks = hasCapability(role, 'risk.create');
+  const canManageDecisions = hasCapability(role, 'decision.create');
+  const canManageResources = hasCapability(role, 'hierarchy.manage');
+  const canSeeManagement = hasCapability(role, 'management.view');
+  const canSeeResources = hasCapability(role, 'capacity.view') || hasCapability(role, 'hierarchy.manage');
+  const canSeeFinanceSummary = hasCapability(role, 'finance.summary') || hasCapability(role, 'finance.view');
+  const canSeeFinanceDetails = hasCapability(role, 'finance.view');
+  const canResetDemo = hasCapability(role, 'demo.reset');
 
   const refreshAll = useCallback(async () => {
     setLoading(true);
@@ -90,7 +88,7 @@ export function AppProvider({ children }) {
     try {
       const [projRes, hierRes, capRes, histRes, decRes, fxRes] = await Promise.all([
         api.getProjects(),
-        api.getHierarchy(),
+        canSeeResources ? api.getHierarchy() : Promise.resolve({ tree: [], domains: [], tribes: [], teams: [], people: [] }),
         canSeeResources ? api.getCapacityMatrix() : Promise.resolve(null),
         canSeeManagement ? api.getHistory() : Promise.resolve(null),
         canSeeManagement ? api.getDecisions() : Promise.resolve(null),
@@ -151,11 +149,12 @@ export function AppProvider({ children }) {
     <AppContext.Provider
       value={{
         user, authReady, setupRequired, loadSession, preferences, saveGanttPreferences, saveAccent,
-        saveDashboardBackground, preferencesReady,
+        preferencesReady,
         currency, saveCurrency, fx, formatMoney, formatMoneyCompact,
         canManageAccounts, canManageProjects, canEditActivities, canManageAssignments,
         canManageRisks, canManageDecisions, canManageResources,
-        canSeeManagement, canSeeResources, canResetDemo, refreshProjects,
+        canSeeManagement, canSeeResources, canSeeFinanceSummary, canSeeFinanceDetails,
+        canResetDemo, refreshProjects,
         planProjectId, setPlanProjectId,
         currentView,
         setCurrentView,

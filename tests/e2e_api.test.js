@@ -40,9 +40,9 @@ test('E2E Full Flow: Hierarchy, Projects, Capacity Matrix, Dependencies, History
   // hardcoding a number that breaks if the seed grows.
   const baselinePeople = hierarchy.people.length;
 
-  // 3. Create Person (CHEF äger hierarkin)
+  // 3. Create Person (Admin hanterar organisationshierarkin)
   const testEmail = `test.engineer.${Date.now()}@bank.com`;
-  const newPersonRes = await fetchAs('CHEF', `${BASE_URL}/hierarchy/people`, {
+  const newPersonRes = await fetchAs('ADMIN', `${BASE_URL}/hierarchy/people`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -155,13 +155,12 @@ test('E2E Business Decision Log: validation, CRUD, joins, ordering', async () =>
 
   const year = new Date().getFullYear();
   // PL äger proj-3 — alla beslut i detta test görs som PL.
-  const [hier, projRes] = await Promise.all([
-    fetchAs('PROJEKTLEDARE', `${BASE_URL}/hierarchy`).then((r) => r.json()),
-    fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects`).then((r) => r.json())
-  ]);
+  const projRes = await (await fetchAs('PROJEKTLEDARE', `${BASE_URL}/projects`)).json();
   const project = projRes.projects[0];
   assert.equal(project.id, 'proj-3', 'PL:s första projekt ska vara proj-3');
-  const person = hier.people[0];
+  const personAssignment = projRes.flatWorkItems.flatMap(item => item.assignments || []).find(assignment => assignment.person_id);
+  const personId = personAssignment?.person_id;
+  assert.ok(personId, 'PL ska se projektets tilldelade personer i arbetsplanen');
 
   // 1. Validation: missing title/date is rejected
   const badRes = await fetchAs('PROJEKTLEDARE', `${BASE_URL}/decisions`, {
@@ -179,7 +178,7 @@ test('E2E Business Decision Log: validation, CRUD, joins, ordering', async () =>
       title: 'Automated E2E Decision',
       project_id: project.id,
       date: `${year}-07-15`,
-      person_id: person.id,
+      person_id: personId,
       decision_summary: 'Decision created by the E2E test suite.',
       impact_status: 'POSITIVE'
     })
@@ -194,7 +193,7 @@ test('E2E Business Decision Log: validation, CRUD, joins, ordering', async () =>
   assert.ok(found, 'created decision must appear in list');
   assert.equal(found.title, 'Automated E2E Decision');
   assert.equal(found.project_name, project.name);
-  assert.equal(found.person_name, person.name);
+  assert.equal(found.person_name, personAssignment.person_name);
   assert.equal(found.impact_status, 'POSITIVE');
   for (let i = 1; i < list1.length; i++) {
     assert.ok(list1[i - 1].date >= list1[i].date, 'decisions must be ordered by date DESC');
@@ -208,7 +207,7 @@ test('E2E Business Decision Log: validation, CRUD, joins, ordering', async () =>
       title: 'Automated E2E Decision (updated)',
       project_id: project.id,
       date: `${year}-07-15`,
-      person_id: person.id,
+      person_id: personId,
       decision_summary: 'Updated by the E2E test suite.',
       impact_status: 'NEUTRAL'
     })

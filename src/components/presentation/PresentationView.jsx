@@ -27,7 +27,7 @@ function barClass(status) {
 }
 
 export default function PresentationView() {
-  const { projectsData, hierarchyData, capacityData, selectedProjectId, setSelectedProjectId, formatMoney, formatMoneyCompact } = useApp();
+  const { projectsData, hierarchyData, capacityData, selectedProjectId, setSelectedProjectId, canSeeFinanceSummary, formatMoney, formatMoneyCompact } = useApp();
   const [sectionIdx, setSectionIdx] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
   const [showTasks, setShowTasks] = useState(true);
@@ -201,10 +201,10 @@ export default function PresentationView() {
               </p>
             </div>
             <div className="presentation-kpi-row">
-              <div className="presentation-kpi-item">
+              {canSeeFinanceSummary && <div className="presentation-kpi-item">
                 <span className="presentation-kpi-num">{formatMoneyCompact(totalBudget)}</span>
                 <span className="presentation-kpi-label">Total budget</span>
-              </div>
+              </div>}
               <div className="presentation-kpi-item">
                 <span className="presentation-kpi-num">{avgProgress}%</span>
                 <span className="presentation-kpi-label">Klart i snitt</span>
@@ -262,7 +262,7 @@ export default function PresentationView() {
                   <th>Status</th>
                   <th>Fas</th>
                   <th>Klart</th>
-                  <th>Budget</th>
+                  {canSeeFinanceSummary && <th>Budget</th>}
                   <th>Nästa milstolpe</th>
                 </tr>
               </thead>
@@ -275,7 +275,7 @@ export default function PresentationView() {
                     <td><StatusBadge status={p.status} /></td>
                     <td>{p.phase || '–'}</td>
                     <td>{p.progress ?? p.computedProgress ?? 0}%</td>
-                    <td>{formatMoney(Number(p.totalBudget) || Number(p.budget) || 0)}</td>
+                    {canSeeFinanceSummary && <td>{formatMoney(Number(p.totalBudget) || Number(p.budget) || 0)}</td>}
                     <td>{describeNextMilestone(p.nextMilestone, '–')}</td>
                   </tr>
                 ))}

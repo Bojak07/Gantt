@@ -15,7 +15,7 @@ function formatUpdated(iso) {
 }
 
 export default function PortfolioView() {
-  const { projectsData, setCurrentView, setSelectedProjectId, setPlanProjectId, refreshAll, addToast, canManageProjects: canEdit, formatMoney } = useApp();
+  const { projectsData, setCurrentView, setSelectedProjectId, setPlanProjectId, refreshAll, addToast, canManageProjects: canEdit, canSeeFinanceSummary, formatMoney } = useApp();
   const [modalOpen, setModalOpen] = useState(false);
   const [editingProject, setEditingProject] = useState(null);
   const [search, setSearch] = useState('');
@@ -172,10 +172,10 @@ export default function PortfolioView() {
                 <span className="meta-label"><i className="fa-solid fa-diamond"></i> Milstolpar</span>
                 <span className="meta-value">{milestoneStats(p).done}/{milestoneStats(p).total}</span>
               </div>
-              <div className="meta-item">
+              {canSeeFinanceSummary && <div className="meta-item">
                 <span className="meta-label"><i className="fa-solid fa-wallet"></i> Total budget</span>
                 <span className="meta-value">{formatMoney(p.totalBudget)}</span>
-              </div>
+              </div>}
               <div className="meta-item">
                 <span className="meta-label"><i className="fa-solid fa-clock"></i> Senast uppdaterad</span>
                 <span className="meta-value">{formatUpdated(p.updated_at)}</span>

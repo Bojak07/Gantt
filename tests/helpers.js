@@ -1,10 +1,16 @@
 // Test-hjälp: loggar in som seedade demo-användare (se server/db/seed.js)
 // och hämtar med deras session-cookie. Varje roll cachas efter första inloggningen.
 const DEMO_USERS = {
+  ADMIN: { username: 'admin', password: 'admin123' },
   VD: { username: 'vd1', password: 'vd123' },
   CHEF: { username: 'chef', password: 'chef123' },
+  OPERATIONS_MANAGER: { username: 'chef', password: 'chef123' },
+  SALJCHEF: { username: 'saljchef', password: 'saljchef123' },
   PROJEKTLEDARE: { username: 'pl1', password: 'pl123' },
-  SALJARE: { username: 'saljare', password: 'saljare123' }
+  UTFORARE: { username: 'utforare', password: 'utforare123' },
+  CFO: { username: 'cfo', password: 'cfo123' },
+  SALJARE: { username: 'saljare', password: 'saljare123' },
+  PMO: { username: 'pmo', password: 'pmo123' }
 };
 
 let BASE_URL = null;

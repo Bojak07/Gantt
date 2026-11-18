@@ -1,38 +1,54 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { ROLE_NAMES } from '../common/AccountPanel.jsx';
 import { VIEW_ITEMS } from '../../utils/navigation.js';
-import Beams from './Beams.jsx';
-import GhostFibers from './GhostFibers.jsx';
-import Lightfall from './Lightfall.jsx';
 import '../../styles/dashboard.css';
 
-const BACKGROUND_OPTIONS = [
-  { id: 'lightfall', label: 'Lightfall' },
-  { id: 'beams-ember', label: 'Beams · Ember' },
-  { id: 'ghost-fibers-ember', label: 'Ghost Fibers · Ember' }
-];
-
 const ROLE_INTROS = {
+  ADMIN: {
+    title: 'Här hanterar du konton, roller och arbetsytans åtkomst.',
+    description: 'Projektdata visas bara när den har tilldelats enligt användarens behörighet.',
+    focus: 'Ge varje person minsta behörighet som behövs och tilldela endast relevanta projekt.'
+  },
   VD: {
     title: 'Här får du överblick över hela verksamheten.',
-    description: 'Följ projektens status och gå vidare till resurser, management eller presentation.',
+    description: 'Följ portföljens status och ekonomiska sammanfattning, resurser och viktiga beslut.',
     focus: 'Håll koll på projekt som behöver uppmärksamhet och följ upp portföljens utveckling.'
   },
-  CHEF: {
-    title: 'Här samlar du projekt, planering och resurser.',
-    description: 'Följ teamens arbete och öppna de verktyg du behöver för att planera och prioritera.',
-    focus: 'Fördela arbetet, följ projektens framdrift och fånga upp hinder i tid.'
+  SALJCHEF: {
+    title: 'Här ser du de projekt som du eller ditt säljteam har tilldelats.',
+    description: 'Följ projektöversikten. Sälj-pipeline och affärsöverlämning planeras som en separat funktion.',
+    focus: 'Håll säljansvar och projektåtkomst avgränsade till rätt team.'
+  },
+  SALJARE: {
+    title: 'Här ser du de projekt som har tilldelats dig.',
+    description: 'Följ projektstatus och milstolpar utan åtkomst till interna ekonomidetaljer.',
+    focus: 'Använd projektöversikten för att hitta rätt status och nästa viktiga milstolpe.'
   },
   PROJEKTLEDARE: {
     title: 'Här ser du vad som händer i dina projekt.',
     description: 'Följ planen, arbeta med risker och beslut och förbered en projektpresentation.',
     focus: 'Håll aktiviteter, milstolpar och beslut i rörelse genom hela projektet.'
   },
-  SALJARE: {
-    title: 'Här får du en snabb bild av projektläget.',
-    description: 'Följ projektstatus, budget och milstolpar i portföljen och projektplanen.',
-    focus: 'Använd projektöversikten för att hitta rätt status och nästa viktiga milstolpe.'
+  UTFORARE: {
+    title: 'Här ser du de projekt som du har tilldelats.',
+    description: 'Få överblick över projektplanen. Utförarspecifik uppgiftsrapportering byggs i en senare etapp.',
+    focus: 'Fokusera på din tilldelning och flagga hinder i projektets arbetsflöde.'
+  },
+  CFO: {
+    title: 'Här ser du ekonomiska uppgifter för dina tilldelade projekt.',
+    description: 'Ekonomiska detaljer är avskilda från projektplanering och begränsade till din åtkomst.',
+    focus: 'Följ budgetar och ekonomiskt utfall för projekt inom ditt ansvarsområde.'
+  },
+  OPERATIONS_MANAGER: {
+    title: 'Här samlar du projekt, planering och resurser.',
+    description: 'Följ teamens arbete och öppna verktyg för att planera och prioritera leveransen.',
+    focus: 'Fördela arbetet, följ projektens framdrift och fånga upp hinder i tid.'
+  },
+  PMO: {
+    title: 'Här följer du portföljens projekt inom din tilldelning.',
+    description: 'Följ leveransstatus, resurser och beslut. Standarder och stage gates byggs vidare senare.',
+    focus: 'Synliggör avvikelser och stöd konsekvent projektstyrning.'
   }
 };
 
@@ -44,9 +60,6 @@ const STATUS_LABELS = {
 export default function DashboardView() {
   const {
     user,
-    preferences,
-    saveDashboardBackground,
-    addToast,
     projectsData,
     hierarchyData,
     decisions,
@@ -55,27 +68,30 @@ export default function DashboardView() {
     formatMoney
   } = useApp();
 
-  const [backgroundSaving, setBackgroundSaving] = useState(false);
   const role = user?.role;
-  const selectedBackground = BACKGROUND_OPTIONS.some((option) => option.id === preferences.dashboardBackground)
-    ? preferences.dashboardBackground
-    : 'lightfall';
   const roleIntro = ROLE_INTROS[role] || ROLE_INTROS.SALJARE;
   const projects = projectsData.projects;
+  const people = hierarchyData.people;
   const roleViews = VIEW_ITEMS.filter((item) => item.id !== 'dashboard' && item.roles.includes(role));
-  const statusCounts = ['RED', 'YELLOW'].map((status) => ({
-    label: STATUS_LABELS[status],
-    value: projects.filter((project) => project.status === status).length,
-    status
-  }));
-  const roleMetric = role === 'VD' || role === 'CHEF'
+  const statusCounts = ['RED', 'YELLOW'].map((status) => {
+    const items = projects.filter((project) => project.status === status);
+    return {
+      label: STATUS_LABELS[status],
+      value: items.length,
+      status,
+      items
+    };
+  });
+  const roleMetric = ['VD', 'OPERATIONS_MANAGER', 'PMO'].includes(role)
     ? { label: 'Medarbetare', value: hierarchyData.people.length, icon: 'fa-users' }
     : role === 'PROJEKTLEDARE'
       ? { label: 'Beslut i loggen', value: decisions.length, icon: 'fa-scale-balanced' }
+      : role === 'CFO'
+        ? { label: 'Projektbudget', value: formatMoney(projects.reduce((sum, project) => sum + (Number(project.totalBudget) || 0), 0)), icon: 'fa-wallet' }
       : {
-          label: 'Projektbudget',
-          value: formatMoney(projects.reduce((sum, project) => sum + (Number(project.totalBudget) || 0), 0)),
-          icon: 'fa-wallet'
+          label: 'Projekt inom din åtkomst',
+          value: projects.length,
+          icon: 'fa-folder-open'
         };
 
   const openView = (viewId) => {
@@ -83,102 +99,74 @@ export default function DashboardView() {
     setCurrentView(viewId);
   };
 
-  const handleBackgroundChange = async (event) => {
-    setBackgroundSaving(true);
-    try {
-      await saveDashboardBackground(event.target.value);
-    } catch (error) {
-      addToast(`Kunde inte spara bakgrundsvalet: ${error.message}`, 'error');
-    } finally {
-      setBackgroundSaving(false);
-    }
-  };
+  // Detaljlistor som visas när man håller pekaren (eller fokus) över ett statistikfält.
+  const projectDetail = (
+    <ul className="dashboard-stat-list">
+      {projects.length === 0 && <li className="dashboard-stat-empty">Inga projekt</li>}
+      {projects.map((project) => (
+        <li key={project.id} className="dashboard-stat-item">
+          <span className={`status-dot status-dot-${(project.status || 'YELLOW').toLowerCase()}`}></span>
+          <span className="dashboard-stat-item-name">{project.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const statusDetail = (status, items) => (
+    <ul className="dashboard-stat-list">
+      {items.length === 0 && (
+        <li className="dashboard-stat-empty">Inga {status === 'RED' ? 'röda' : 'gula'} projekt</li>
+      )}
+      {items.map((project) => (
+        <li key={project.id} className="dashboard-stat-item">
+          <span className={`status-dot status-dot-${status.toLowerCase()}`}></span>
+          <span className="dashboard-stat-item-name">{project.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+
+  const roleMetricDetail = ['VD', 'OPERATIONS_MANAGER', 'PMO'].includes(role) ? (
+    <ul className="dashboard-stat-list dashboard-stat-list-avatars">
+      {people.length === 0 && <li className="dashboard-stat-empty">Inga medarbetare</li>}
+      {people.map((person) => (
+        <li key={person.id} title={`${person.name} — ${person.role}`}>
+          <span className="avatar">{person.avatar_initials || '?'}</span>
+        </li>
+      ))}
+    </ul>
+  ) : role === 'PROJEKTLEDARE' ? (
+    <ul className="dashboard-stat-list">
+      {decisions.length === 0 && <li className="dashboard-stat-empty">Inga beslut</li>}
+      {decisions.slice(0, 6).map((decision) => (
+        <li key={decision.id} className="dashboard-stat-item">
+          <span className="dashboard-stat-item-name">{decision.title}</span>
+        </li>
+      ))}
+    </ul>
+  ) : role === 'CFO' ? (
+    <ul className="dashboard-stat-list">
+      {projects.length === 0 && <li className="dashboard-stat-empty">Inga projekt</li>}
+      {projects.map((project) => (
+        <li key={project.id} className="dashboard-stat-item dashboard-stat-item-budget">
+          <span className="dashboard-stat-item-name">{project.name}</span>
+          <span className="dashboard-stat-item-sub">{formatMoney(project.totalBudget)}</span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <ul className="dashboard-stat-list">
+      {projects.length === 0 && <li className="dashboard-stat-empty">Inga projekt</li>}
+      {projects.map((project) => (
+        <li key={project.id} className="dashboard-stat-item">
+          <span className="dashboard-stat-item-name">{project.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="dashboard-view">
-      <div className="dashboard-background" aria-hidden="true">
-        {selectedBackground === 'beams-ember' ? (
-          <Beams
-            color="#ff8a4c"
-            beamWidth={140}
-            rotation={20}
-            speed={0.6}
-            waveLength={233}
-            depth={1}
-            sharpness={0.6}
-            fillLight={0.2}
-            glow={0.85}
-            brightness={1.6}
-            grain={0.35}
-            mouseInteraction
-            mouseStrength={0.6}
-            intro
-            fade={0.2}
-            opacity={0.72}
-            lightMode
-            quality={0.6}
-            dpr={1.25}
-          />
-        ) : selectedBackground === 'ghost-fibers-ember' ? (
-          <GhostFibers
-            glowColor="#ea580c"
-            lineColor="#9a3412"
-            secondaryColor="#be123c"
-            gradient="depth"
-            layers={2}
-            waves={1}
-            twist={0.9}
-            volume={0.7}
-            spread={1}
-            rotation={8}
-            perspective={0.65}
-            threads={36}
-            density={0.65}
-            thickness={1}
-            fiberStyle="dashes"
-            foldGlow={1}
-            speed={0.7}
-            flow={0.9}
-            rollSpeed={0.15}
-            depthOfField={0.65}
-            particles={0.3}
-            sparkle={0.7}
-            glow={0.8}
-            brightness={1}
-            vignette={0.3}
-            grain={0.06}
-            mouseInteraction
-            mouseStrength={1}
-            pulseOnClick
-            intro
-            lightMode
-            dpr={0.85}
-          />
-        ) : (
-          <Lightfall
-            colors={['#421a4f', '#8b5cf6', '#60a5fa']}
-            speed={0.2}
-            streakCount={6}
-            streakWidth={0.8}
-            streakLength={1.4}
-            glow={0.8}
-            density={0.7}
-            twinkle={0.5}
-            zoom={2.4}
-            backgroundGlow={0}
-            headGlow={0.7}
-            depth={0.8}
-            bloom={0.3}
-            opacity={0.65}
-            mouseInteraction
-            mouseStrength={0.3}
-            holdToWarp={false}
-            intro
-            lightMode
-            dpr={1.5}
-          />
-        )}
-      </div>
       <div className="dashboard-content">
         <section className="dashboard-hero">
           <div className="dashboard-hero-copy">
@@ -189,15 +177,6 @@ export default function DashboardView() {
             <p className="dashboard-description">{roleIntro.description}</p>
           </div>
           <div className="dashboard-hero-side">
-            <label className="dashboard-background-picker">
-              <span><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i> Testa bakgrund</span>
-              <select value={selectedBackground} onChange={handleBackgroundChange} disabled={backgroundSaving}>
-                {BACKGROUND_OPTIONS.map((option) => (
-                  <option value={option.id} key={option.id}>{option.label}</option>
-                ))}
-              </select>
-              <small aria-live="polite">{backgroundSaving ? 'Sparar…' : 'Sparas på ditt konto'}</small>
-            </label>
             <div className="dashboard-hero-mark" aria-hidden="true">
               <i className="fa-solid fa-layer-group"></i>
             </div>
@@ -205,19 +184,34 @@ export default function DashboardView() {
         </section>
 
         <section className="dashboard-stats" aria-label="Översikt">
-          <article className="dashboard-stat">
-            <span className="dashboard-stat-icon"><i className="fa-solid fa-folder-open" aria-hidden="true"></i></span>
-            <div><strong>{projects.length}</strong><span>Projekt</span></div>
+          <article className="dashboard-stat" tabIndex={0}>
+            <div className="dashboard-stat-head">
+              <span className="dashboard-stat-icon"><i className="fa-solid fa-folder-open" aria-hidden="true"></i></span>
+              <div><strong>{projects.length}</strong><span>Projekt</span></div>
+            </div>
+            <div className="dashboard-stat-detail">
+              <div className="dashboard-stat-detail-inner">{projectDetail}</div>
+            </div>
           </article>
           {statusCounts.map((stat) => (
-            <article className={`dashboard-stat dashboard-stat-${stat.status.toLowerCase()}`} key={stat.status}>
-              <span className="dashboard-stat-icon"><i className={`fa-solid ${stat.status === 'RED' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i></span>
-              <div><strong>{stat.value}</strong><span>{stat.label}</span></div>
+            <article className={`dashboard-stat dashboard-stat-${stat.status.toLowerCase()}`} key={stat.status} tabIndex={0}>
+              <div className="dashboard-stat-head">
+                <span className="dashboard-stat-icon"><i className={`fa-solid ${stat.status === 'RED' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation'}`} aria-hidden="true"></i></span>
+                <div><strong>{stat.value}</strong><span>{stat.label}</span></div>
+              </div>
+              <div className="dashboard-stat-detail">
+                <div className="dashboard-stat-detail-inner">{statusDetail(stat.status, stat.items)}</div>
+              </div>
             </article>
           ))}
-          <article className="dashboard-stat">
-            <span className="dashboard-stat-icon"><i className={`fa-solid ${roleMetric.icon}`} aria-hidden="true"></i></span>
-            <div><strong>{roleMetric.value}</strong><span>{roleMetric.label}</span></div>
+          <article className="dashboard-stat" tabIndex={0}>
+            <div className="dashboard-stat-head">
+              <span className="dashboard-stat-icon"><i className={`fa-solid ${roleMetric.icon}`} aria-hidden="true"></i></span>
+              <div><strong>{roleMetric.value}</strong><span>{roleMetric.label}</span></div>
+            </div>
+            <div className="dashboard-stat-detail">
+              <div className="dashboard-stat-detail-inner">{roleMetricDetail}</div>
+            </div>
           </article>
         </section>
 

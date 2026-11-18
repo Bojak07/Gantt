@@ -35,11 +35,15 @@ function buildBundle(db, projectId) {
     if (!assignmentsByItem[a.work_item_id]) assignmentsByItem[a.work_item_id] = [];
     assignmentsByItem[a.work_item_id].push(a);
   });
-  const workItems = items.map((i) => ({
-    ...i,
-    assignments: assignmentsByItem[i.id] || [],
-    primaryAssignee: (assignmentsByItem[i.id] || [])[0]?.person_name || 'Otilldelad'
-  }));
+  const workItems = items.map((i) => {
+    const sharedItem = {
+      ...i,
+      assignments: assignmentsByItem[i.id] || [],
+      primaryAssignee: (assignmentsByItem[i.id] || [])[0]?.person_name || 'Otilldelad'
+    };
+    delete sharedItem.budget;
+    return sharedItem;
+  });
 
   const dependencies = db.prepare(`
     SELECT d.*, p.name as predecessor_name, s.name as successor_name
@@ -67,8 +71,12 @@ function buildBundle(db, projectId) {
     ORDER BY dl.date DESC
   `).all(projectId);
 
+  const sharedProject = enrichProject(db, project);
+  delete sharedProject.budget;
+  delete sharedProject.totalBudget;
+
   return {
-    project: enrichProject(db, project),
+    project: sharedProject,
     phases,
     workItems,
     dependencies,

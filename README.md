@@ -8,10 +8,11 @@ färger, låg komplexitet.
 (Plan stöder eget projekturval; Resurser och Management använder valt projekt.
 Presentation är ingen huvudvy — den startas via knappen **Starta presentation** i Management.)
 Startsidan visas efter inloggning och anpassar välkomsttext, sammanfattning och
-genvägar efter användarens roll. Växla mellan Lightfall, Beams · Ember och
-Ghost Fibers · Ember från React Bits med bakgrundsväljaren; valet sparas per
-konto. Effekterna respekterar inställningen för reducerad rörelse. Se
-`THIRD_PARTY_NOTICES.txt` för licensinformation.
+genvägar efter användarens roll. Inloggningsskärmen har en animerad bakgrund —
+växla mellan Lightfall, Beams · Ember och Ghost Fibers · Ember från React Bits
+med bakgrundsväljaren; valet sparas lokalt i webbläsaren. Effekterna respekterar
+inställningen för reducerad rörelse. Se `THIRD_PARTY_NOTICES.txt` för
+licensinformation.
 
 **Status är alltid Röd/Gul/Grön** (RED/YELLOW/GREEN) för projekt och aktiviteter.
 Progress är ett eget %fält (0 % = ej startad, 100 % = klar).
@@ -53,24 +54,37 @@ UI: http://localhost:5173
 
 ### Inloggning och roller
 
-Appen är förseedad med en demo-användare per roll (lösenorden nedan). Klicka på
-**Konto** i sidhuvudet för att hantera konton (endast VD) eller logga ut.
+Appen är förseedad med demoanvändare. Klicka på **Konto** i sidhuvudet för att
+logga ut. Admin kan hantera konton, ändra roller och tilldela projektåtkomst.
+Projektägare behåller åtkomst; övriga projektroller ser bara projekt där de är
+medlemmar. VD/Ledning ser hela portföljen.
 
-| Roll | Användarnamn | Lösenord | Ser | Redigerar |
-|---|---|---|---|---|
-| VD | `vd1` | `vd123` | Allt, fokus Management + presentation | Konton |
-| Chef | `chef` | `chef123` | Sina projekt, resurser, management | Projekt, aktiviteter, tilldelning |
-| Projektledare | `pl1` | `pl123` | Sina projekt | Aktiviteter, risker, beslut |
-| Säljare | `saljare` | `saljare123` | Projektstatus, milstolpar, budget | Inget |
+| Roll | Användarnamn | Lösenord | Nuvarande åtkomst |
+|---|---|---|---|
+| Admin | `admin` | `admin123` | Konton, roller och projektmedlemskap; inte automatiskt projektens ekonomi |
+| VD / Ledning | `vd1` | `vd123` | Hela portföljen, ledningsöversikt och budgetsammanfattning |
+| Säljchef | `saljchef` | `saljchef123` | Tilldelade projekt; sälj-pipeline är inte implementerad |
+| Säljare | `saljare` | `saljare123` | Tilldelade projekt, utan ekonomidetaljer |
+| Projektledare | `pl1` | `pl123` | Ägda/tilldelade projekt, plan, risker och beslut |
+| Utförare | `utforare` | `utforare123` | Tilldelade projekt och plan i läsläge; uppgiftsrapportering återstår |
+| CFO / Ekonomi | `cfo` | `cfo123` | Ekonomidetaljer i tilldelade projekt, läsläge |
+| Operations Manager | `chef` | `chef123` | Ägda/tilldelade projekt, plan, resurser och management |
+| PMO | `pmo` | `pmo123` | Tilldelade projekt, resurser och management |
 
-**Extern** är ingen inloggning — extern åtkomst sker via en tokeniserad read-only
-share-länk som skapas i Management ("Dela projekt").
+Rollerna kontrolleras i API:t på varje endpoint, och projektåtkomst kontrolleras
+separat från rollen. Resurser och ändringshistorik begränsas till projektens
+tilldelningsomfattning; bara Admin och VD har organisationsövergripande resursvy.
+CFO ser ekonomiska detaljer för sina projekt; VD ser projektsammanfattning men
+inte aktivitetsbudgetar. Ekonomisk redigering,
+sälj-pipeline, utförarflöde och full PMO-governance är ännu inte implementerade.
 
-Rollerna kontrolleras i API:t på varje endpoint (inte bara dolt i UI). Sessioner
-sparas med hashad token i databasen och en HttpOnly/SameSite-cookie. Lösenord
-lagras med salt och scrypt. Vid HTTPS: sätt `COOKIE_SECURE=true`. Delningslänkar
-fungerar utan inloggning och är skrivskyddade. Demoåterställning raderar inte
-konton eller filterval.
+**Extern gäst** är ingen inloggningsroll — extern åtkomst sker via en
+tokeniserad, skrivskyddad länk till ett projekt. Länkarna saknar ännu
+utgångsdatum; de kan återkallas från Management.
+
+Sessioner sparas med hashad token i databasen och en HttpOnly/SameSite-cookie.
+Lösenord lagras med salt och scrypt. Vid HTTPS: sätt `COOKIE_SECURE=true`.
+Demoåterställning raderar inte konton eller filterval.
 
 ### Valuta och belopp
 

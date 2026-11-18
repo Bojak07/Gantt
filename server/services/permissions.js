@@ -1,52 +1,16 @@
 import { getDatabase } from '../db/database.js';
+import { ROLE_IDS, hasCapability } from '../../shared/roles.js';
 
-// Roller för inloggning. EXTERN är ingen login-roll — extern åtkomst sker
-// via tokeniserade read-only share-länkar (se routes/share.js).
-export const ROLES = ['VD', 'CHEF', 'PROJEKTLEDARE', 'SALJARE'];
-
-// Behörighetsmatris: vilka roller som får utföra vilka åtgärder.
-// Äganderätt (project.owner_account_id) kontrolleras separat i guard().
-const MATRIX = {
-  'project.view_all': ['VD'],
-  'project.create': ['CHEF'],
-  'project.update': ['CHEF'],
-  'project.delete': ['CHEF'],
-  'phase.create': ['CHEF'],
-  'phase.update': ['CHEF'],
-  'phase.delete': ['CHEF'],
-  'workitem.create': ['CHEF', 'PROJEKTLEDARE'],
-  'workitem.update': ['CHEF', 'PROJEKTLEDARE'],
-  'workitem.delete': ['CHEF', 'PROJEKTLEDARE'],
-  'assignment.create': ['CHEF'],
-  'assignment.delete': ['CHEF'],
-  'dependency.create': ['CHEF', 'PROJEKTLEDARE'],
-  'dependency.delete': ['CHEF', 'PROJEKTLEDARE'],
-  'risk.create': ['PROJEKTLEDARE'],
-  'risk.update': ['PROJEKTLEDARE'],
-  'risk.delete': ['PROJEKTLEDARE'],
-  'issue.create': ['PROJEKTLEDARE'],
-  'issue.update': ['PROJEKTLEDARE'],
-  'issue.delete': ['PROJEKTLEDARE'],
-  'decision.create': ['PROJEKTLEDARE'],
-  'decision.update': ['PROJEKTLEDARE'],
-  'decision.delete': ['PROJEKTLEDARE'],
-  'capacity.view': ['VD', 'CHEF'],
-  'capacity.edit': ['CHEF'],
-  'hierarchy.manage': ['CHEF'],
-  'share.manage': ['CHEF', 'PROJEKTLEDARE'],
-  'management.view': ['VD', 'CHEF', 'PROJEKTLEDARE'],
-  'accounts.manage': ['VD'],
-  'demo.reset': ['VD', 'CHEF']
-};
+// Extern är ingen inloggningsroll; extern åtkomst sker via delningslänkar.
+export const ROLES = ROLE_IDS;
 
 export function can(role, action) {
-  const allowed = MATRIX[action];
-  return Boolean(allowed && allowed.includes(role));
+  return hasCapability(role, action);
 }
 
 /**
  * Guard för mutations-routes. Returnerar true om req.user får utföra
- * `action` (och, om projectId anges, äger/ser projektet). Annars skickas
+ * `action` (och, om projectId anges, äger/är medlem i projektet). Annars skickas
  * 401/403/404 och false returneras — route-hanteraren ska returnera direkt.
  */
 export function guard(req, res, action, projectId) {
@@ -66,6 +30,8 @@ export function guard(req, res, action, projectId) {
       return false;
     }
     if (req.user.role !== 'VD' && project.owner_account_id !== req.user.id) {
+      const membership = db.prepare('SELECT 1 FROM project_members WHERE user_id = ? AND project_id = ?').get(req.user.id, projectId);
+      if (membership) return true;
       res.status(403).json({ error: 'Du har inte behörighet för detta projekt.' });
       return false;
     }
@@ -79,7 +45,34 @@ export function guard(req, res, action, projectId) {
 export function visibleProjectIds(db, user) {
   if (!user) return [];
   if (user.role === 'VD') return null;
-  return db.prepare('SELECT id FROM projects WHERE owner_account_id = ?').all(user.id).map((r) => r.id);
+  return db.prepare(`
+    SELECT id FROM projects WHERE owner_account_id = ?
+    UNION
+    SELECT project_id AS id FROM project_members WHERE user_id = ?
+  `).all(user.id, user.id).map((r) => r.id);
+}
+
+export function visibleResourceScope(db, user) {
+  if (!user || ['ADMIN', 'VD'].includes(user.role)) return null;
+  const projectIds = visibleProjectIds(db, user);
+  if (!projectIds.length) return { teamIds: new Set(), personIds: new Set() };
+  const placeholders = projectIds.map(() => '?').join(', ');
+  const assignments = db.prepare(`
+    SELECT a.person_id, a.team_id, p.team_id AS person_team_id
+    FROM assignments a
+    JOIN work_items w ON a.work_item_id = w.id
+    JOIN phases ph ON w.phase_id = ph.id
+    LEFT JOIN people p ON a.person_id = p.id
+    WHERE ph.project_id IN (${placeholders})
+  `).all(...projectIds);
+  const teamIds = new Set(assignments.flatMap(row => [row.team_id, row.person_team_id]).filter(Boolean));
+  const peopleInTeams = teamIds.size
+    ? db.prepare(`SELECT id FROM people WHERE team_id IN (${[...teamIds].map(() => '?').join(', ')})`).all(...teamIds).map(row => row.id)
+    : [];
+  return {
+    teamIds,
+    personIds: new Set([...assignments.map(row => row.person_id).filter(Boolean), ...peopleInTeams])
+  };
 }
 
 /** Projekt-id för en work item (via fas), eller null. */

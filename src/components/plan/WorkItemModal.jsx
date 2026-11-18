@@ -26,7 +26,7 @@ const normalizeStatus = (status) => {
 };
 
 export default function WorkItemModal({ isOpen, onClose, initialItem = null, defaultPhaseId = null }) {
-  const { projectsData, hierarchyData, selectedProjectId, refreshAll, addToast, capacityData } = useApp();
+  const { projectsData, hierarchyData, selectedProjectId, refreshAll, addToast, capacityData, canSeeFinanceDetails } = useApp();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [phaseId, setPhaseId] = useState(defaultPhaseId || '');
@@ -157,7 +157,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
         is_milestone: isMilestone ? 1 : 0,
         milestone_status: isMilestone ? milestoneStatus : undefined,
         priority,
-        budget: Number(budget) || 0,
+        ...(canSeeFinanceDetails ? { budget: Number(budget) || 0 } : {}),
         assignments,
         dependencies
       };
@@ -390,7 +390,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
             )}
 
             <div className="form-row">
-              <div className="form-group">
+              {canSeeFinanceDetails && <div className="form-group">
                 <label className="form-label">Budget (USD)</label>
                 <input
                   type="number"
@@ -400,7 +400,7 @@ export default function WorkItemModal({ isOpen, onClose, initialItem = null, def
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
                 />
-              </div>
+              </div>}
 
               <div className="form-group">
                 <label className="form-label">Prioritet</label>

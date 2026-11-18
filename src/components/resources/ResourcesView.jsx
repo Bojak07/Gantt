@@ -1,7 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext.jsx';
 import { MONTH_NAMES } from '../../utils/dateUtils.js';
+import { summarizePersonForMonths, utilizationClass } from '../../utils/resourceMetrics.js';
 import { api } from '../../services/api.js';
+import CheckboxFilter from '../plan/CheckboxFilter.jsx';
+
+const EMPTY_RESOURCE_FILTERS = { domains: null, tribes: null, teams: null };
 
 /**
  * Day-based monthly capacity math — pure client-side replica of the
@@ -24,25 +28,13 @@ function getDynamicMonthlyCapacity(year, month, weeklyHours = 40) {
   return Math.round((weeklyHours / 5) * workingDays * 10) / 10;
 }
 
-/**
- * R/G/Y utilization rules (exact):
- * >100% overbooked, 90%–100% high, <90% optimal.
- */
-function utilizationClass(pct) {
-  const v = Number(pct) || 0;
-  if (v > 100) return 'overbooked';
-  if (v >= 90) return 'high';
-  return 'optimal';
-}
-
 export default function ResourcesView() {
   const { capacityData, hierarchyData, refreshAll, addToast, canManageResources: canEdit } = useApp();
   const [viewMode, setViewMode] = useState('people'); // 'people', 'squads', 'chart'
-  const [selectedDomain, setSelectedDomain] = useState('ALL');
-  const [selectedTribe, setSelectedTribe] = useState('ALL');
-  const [selectedTeam, setSelectedTeam] = useState('ALL');
+  const [filters, setFilters] = useState(EMPTY_RESOURCE_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [quarterFocus, setQuarterFocus] = useState('ALL'); // 'ALL', 'Q1', 'Q2', 'Q3', 'Q4'
+  const [quarterFocus, setQuarterFocus] = useState(() => `Q${Math.floor(new Date().getMonth() / 3) + 1}`);
 
   // Expandable row states
   const [expandedPersonId, setExpandedPersonId] = useState(null);
@@ -67,21 +59,36 @@ export default function ResourcesView() {
   const [deleteTarget, setDeleteTarget] = useState(null); // { kind: 'person' | 'team', id, name }
   const [deleting, setDeleting] = useState(false);
 
-  // Filtered tribes based on selected domain
+  // Keep the hierarchy choices scoped to their parent selections.
   const availableTribes = useMemo(() => {
-    if (selectedDomain === 'ALL') return hierarchyData.tribes;
-    return hierarchyData.tribes.filter((t) => t.domain_id === selectedDomain);
-  }, [hierarchyData.tribes, selectedDomain]);
+    if (filters.domains === null) return hierarchyData.tribes;
+    return hierarchyData.tribes.filter((tribe) => filters.domains.includes(tribe.domain_id));
+  }, [hierarchyData.tribes, filters.domains]);
 
-  // Filtered teams based on selected tribe
   const availableTeams = useMemo(() => {
-    if (selectedTribe === 'ALL') {
-      if (selectedDomain === 'ALL') return hierarchyData.teams;
-      const tribeIds = availableTribes.map((t) => t.id);
-      return hierarchyData.teams.filter((tm) => tribeIds.includes(tm.tribe_id));
-    }
-    return hierarchyData.teams.filter((tm) => tm.tribe_id === selectedTribe);
-  }, [hierarchyData.teams, selectedTribe, selectedDomain, availableTribes]);
+    const availableTribeIds = new Set(availableTribes
+      .filter((tribe) => filters.tribes === null || filters.tribes.includes(tribe.id))
+      .map((tribe) => tribe.id));
+    return hierarchyData.teams.filter((team) => {
+      if (!team.tribe_id) return filters.domains === null && filters.tribes === null;
+      return availableTribeIds.has(team.tribe_id);
+    });
+  }, [hierarchyData.teams, availableTribes, filters.domains, filters.tribes]);
+  const tribeNameById = useMemo(
+    () => new Map(hierarchyData.tribes.map((tribe) => [tribe.id, tribe.name])),
+    [hierarchyData.tribes]
+  );
+
+  const filteredTeamAggregates = useMemo(() => {
+    const availableTeamIds = new Set(availableTeams.map((team) => team.id));
+    return Object.values(capacityData?.teamAggregates || {}).filter((team) => {
+      if (team.id === 'unassigned-team') {
+        return filters.domains === null && filters.tribes === null && filters.teams === null;
+      }
+      if (!availableTeamIds.has(team.id)) return false;
+      return filters.teams === null || filters.teams.includes(team.id);
+    });
+  }, [capacityData?.teamAggregates, availableTeams, filters]);
 
   // Months to display based on quarter focus
   const visibleMonths = useMemo(() => {
@@ -96,6 +103,19 @@ export default function ResourcesView() {
         return capacityData.months;
     }
   }, [capacityData?.months, quarterFocus]);
+  const year = capacityData?.months?.[0]?.slice(0, 4);
+  const periodLabel = `${quarterFocus === 'ALL' ? 'Hela året' : quarterFocus} ${year || ''}`.trim();
+  const activeFilterCount = Object.values(filters).filter((value) => value !== null).length;
+  const filterGroups = [
+    ['domains', 'Domän', hierarchyData.domains],
+    ['tribes', 'Tribe', availableTribes],
+    ['teams', 'Team', availableTeams]
+  ];
+
+  const clearFilters = () => {
+    setFilters({ ...EMPTY_RESOURCE_FILTERS });
+    setSearchQuery('');
+  };
 
   // Day-based capacity context for the visible year/month range (40 h/week baseline)
   const monthCapacityContext = useMemo(() => {
@@ -115,9 +135,9 @@ export default function ResourcesView() {
     if (!capacityData || !capacityData.peopleMetrics) return [];
     return capacityData.peopleMetrics.filter((pm) => {
       const p = pm.person;
-      if (selectedDomain !== 'ALL' && p.domain_id !== selectedDomain) return false;
-      if (selectedTribe !== 'ALL' && p.tribe_id !== selectedTribe) return false;
-      if (selectedTeam !== 'ALL' && p.team_id !== selectedTeam) return false;
+      if (filters.domains !== null && !filters.domains.includes(p.domain_id)) return false;
+      if (filters.tribes !== null && !filters.tribes.includes(p.tribe_id)) return false;
+      if (filters.teams !== null && !filters.teams.includes(p.team_id)) return false;
       if (searchQuery) {
         const query = searchQuery.toLowerCase();
         const matchName = p.name.toLowerCase().includes(query);
@@ -127,21 +147,71 @@ export default function ResourcesView() {
       }
       return true;
     });
-  }, [capacityData, selectedDomain, selectedTribe, selectedTeam, searchQuery]);
+  }, [capacityData, filters, searchQuery]);
 
-  // Summary Metrics for currently filtered set
+  const filteredPortfolioMonthlyData = useMemo(() => Object.fromEntries(
+    visibleMonths.map((month) => {
+      const totals = filteredPeople.reduce((sum, person) => {
+        const monthData = person.monthlyData[month];
+        if (!monthData) return sum;
+        sum.capacity += monthData.capacityHours;
+        sum.demand += monthData.demandHours;
+        return sum;
+      }, { capacity: 0, demand: 0 });
+      return [month, {
+        ...totals,
+        utilizationPct: totals.capacity > 0 ? Math.round((totals.demand / totals.capacity) * 100) : 0
+      }];
+    })
+  ), [filteredPeople, visibleMonths]);
+
+  const periodPeople = useMemo(() => filteredPeople.map((pm) => ({
+    ...pm,
+    periodSummary: summarizePersonForMonths(pm, visibleMonths)
+  })), [filteredPeople, visibleMonths]);
+
+  const sortedPeople = useMemo(() => [...periodPeople].sort((a, b) =>
+    b.periodSummary.maxMonthlyUtilizationPct - a.periodSummary.maxMonthlyUtilizationPct
+      || a.person.name.localeCompare(b.person.name)
+  ), [periodPeople]);
+
+  const attentionItems = useMemo(() => {
+    const overbooked = periodPeople.flatMap((pm) =>
+      visibleMonths
+        .filter((month) => pm.monthlyData[month]?.utilizationPct > 100)
+        .map((month) => ({
+          person: pm.person,
+          period: month,
+          utilizationPct: pm.monthlyData[month].utilizationPct,
+          demandHours: pm.monthlyData[month].demandHours,
+          capacityHours: pm.monthlyData[month].capacityHours,
+          category: 'overbooked'
+        }))
+    ).sort((a, b) => b.utilizationPct - a.utilizationPct);
+
+    if (overbooked.length > 0) return overbooked.slice(0, 5);
+
+    return periodPeople
+      .filter((pm) => pm.periodSummary.underutilized)
+      .sort((a, b) => a.periodSummary.utilizationPct - b.periodSummary.utilizationPct)
+      .slice(0, 5)
+      .map((pm) => ({
+        person: pm.person,
+        period: null,
+        utilizationPct: pm.periodSummary.utilizationPct,
+        demandHours: pm.periodSummary.totalDemand,
+        capacityHours: pm.periodSummary.totalCapacity,
+        category: 'underutilized'
+      }));
+  }, [periodPeople, visibleMonths]);
+
+  // Summary metrics follow the selected months and the active organization filters.
   const summaryMetrics = useMemo(() => {
-    let totalCap = 0;
-    let totalDem = 0;
-    let overbookedCount = 0;
-
-    filteredPeople.forEach((pm) => {
-      totalCap += pm.annualSummary.totalCapacity;
-      totalDem += pm.annualSummary.totalDemand;
-
-      const hasOverbookedMonth = Object.values(pm.monthlyData).some((m) => m.status === 'OVERBOOKED');
-      if (hasOverbookedMonth) overbookedCount++;
-    });
+    const totalCap = periodPeople.reduce((sum, pm) => sum + pm.periodSummary.totalCapacity, 0);
+    const totalDem = periodPeople.reduce((sum, pm) => sum + pm.periodSummary.totalDemand, 0);
+    const overbookedPeopleCount = periodPeople.filter((pm) => pm.periodSummary.overbookedMonths > 0).length;
+    const overbookedMonthCount = periodPeople.reduce((sum, pm) => sum + pm.periodSummary.overbookedMonths, 0);
+    const underutilizedPeopleCount = periodPeople.filter((pm) => pm.periodSummary.underutilized).length;
 
     const avgUtil = totalCap > 0 ? Math.round((totalDem / totalCap) * 100) : 0;
 
@@ -149,10 +219,12 @@ export default function ResourcesView() {
       totalCapacityHours: totalCap,
       totalDemandHours: Math.round(totalDem),
       avgUtilizationPct: avgUtil,
-      overbookedPeopleCount: overbookedCount,
-      headcount: filteredPeople.length
+      overbookedPeopleCount,
+      overbookedMonthCount,
+      underutilizedPeopleCount,
+      headcount: periodPeople.length
     };
-  }, [filteredPeople]);
+  }, [periodPeople]);
 
   // Day-based capacity for a person's weekly hours in a given YYYY-MM month
   const capacityFor = (weeklyHours, yearMonth) => {
@@ -215,7 +287,7 @@ export default function ResourcesView() {
         name: '',
         email: '',
         role: '',
-        team_id: selectedTeam !== 'ALL' ? selectedTeam : '',
+        team_id: filters.teams?.length === 1 ? filters.teams[0] : '',
         default_weekly_hours: 40
       });
     }
@@ -266,7 +338,7 @@ export default function ResourcesView() {
       setTeamForm({
         name: '',
         code: '',
-        tribe_id: selectedTribe !== 'ALL' ? selectedTribe : '',
+        tribe_id: filters.tribes?.length === 1 ? filters.tribes[0] : '',
         focus_area: ''
       });
     }
@@ -334,11 +406,9 @@ export default function ResourcesView() {
     return <div style={{ padding: '24px', color: 'var(--text-secondary)' }}>Loading resource capacity analytics...</div>;
   }
 
-    // NEW: current year from the data, and one shared scale for the org chart
-  const year = capacityData.months[0]?.slice(0, 4);
   const chartMax = Math.max(
-    ...capacityData.months.map((m) => {
-      const d = capacityData.portfolioAggregate?.monthlyData[m];
+    ...visibleMonths.map((m) => {
+      const d = filteredPortfolioMonthlyData[m];
       return d ? Math.max(d.capacity, d.demand) : 0;
     }),
     1
@@ -359,7 +429,7 @@ export default function ResourcesView() {
         <div>
           <h2 className="resource-page-title">Resurser &amp; kapacitet</h2>
           <span className="resource-page-subtitle">
-            Vem som jobbar med vad och hur belastade alla är under {year}. Organisation: Domän → Tribe → Team → Person.
+            Vem som jobbar med vad och hur belastade alla är under {periodLabel}. Organisation: Domän → Tribe → Team → Person.
           </span>
         </div>
         {canEdit && <div className="resource-add-actions">
@@ -374,46 +444,64 @@ export default function ResourcesView() {
         </div>}
       </div>
 
+      <div className="resource-period-control">
+        <div className="resource-period-label">
+          <span className="filter-label">Period</span>
+          <strong>{periodLabel}</strong>
+        </div>
+        <div className="zoom-switcher" role="group" aria-label="Välj period">
+          {['ALL', 'Q1', 'Q2', 'Q3', 'Q4'].map((q) => (
+            <button
+              key={q}
+              type="button"
+              className={`zoom-btn ${quarterFocus === q ? 'active' : ''}`}
+              aria-pressed={quarterFocus === q}
+              onClick={() => setQuarterFocus(q)}
+            >
+              {q === 'ALL' ? 'Hela året' : q}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Top KPI Summary Cards */}
       <div className="resource-kpi-grid">
         <div className="kpi-card">
           <div className="kpi-header">
-            <span>Total tillgänglig kapacitet</span>
-            <i className="fa-solid fa-clock"></i>
+            <span>Kapacitet &amp; behov</span>
+            <i className="fa-solid fa-scale-balanced"></i>
           </div>
-          <div className="kpi-value">{summaryMetrics.totalCapacityHours.toLocaleString('sv-SE')} h</div>
-          <div className="kpi-subtitle">Bland {summaryMetrics.headcount} resurser</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-header">
-            <span>Planerat aktivitetsbehov</span>
-            <i className="fa-solid fa-list-check"></i>
+          <div className="kpi-value">
+            {summaryMetrics.totalDemandHours.toLocaleString('sv-SE')} h{' '}
+            <span className="kpi-value-sep">av</span>{' '}
+            {summaryMetrics.totalCapacityHours.toLocaleString('sv-SE')} h
           </div>
-          <div className="kpi-value">{summaryMetrics.totalDemandHours.toLocaleString('sv-SE')} h</div>
-          <div className="kpi-subtitle">Tilldelat till pågående projekt</div>
+          <div className="kpi-subtitle">Behov av kapacitet under {periodLabel}</div>
         </div>
 
         <div className={`kpi-card ${utilizationClass(summaryMetrics.avgUtilizationPct)}`}>
           <div className="kpi-header">
-            <span>Genomsnittligt utnyttjande</span>
+            <span>Viktat utnyttjande</span>
             <i className="fa-solid fa-chart-line"></i>
           </div>
           <div className="kpi-value">{summaryMetrics.avgUtilizationPct}%</div>
-          <div className="kpi-subtitle">R/G/Y: {'<90%'} optimal · 90–100% hög · {'>100%'} överbokad</div>
+          <div className="kpi-subtitle">
+            {summaryMetrics.headcount} resurser · {summaryMetrics.underutilizedPeopleCount} under 60 % · {periodLabel}
+          </div>
         </div>
 
-        <div className={`kpi-card ${summaryMetrics.overbookedPeopleCount > 0 ? 'overbooked' : 'optimal'}`}>
+        <div className={`kpi-card ${summaryMetrics.overbookedPeopleCount > 0 ? 'overbooked' : 'balanced'}`}>
           <div className="kpi-header">
-            <span>Överbokade resurser</span>
+            <span>Överbelastade personer</span>
             <i className="fa-solid fa-triangle-exclamation"></i>
           </div>
           <div className="kpi-value">{summaryMetrics.overbookedPeopleCount}</div>
-          <div className="kpi-subtitle">Personer med {'>100%'} tilldelning i minst en månad</div>
+          <div className="kpi-subtitle">{summaryMetrics.overbookedMonthCount} personmånader över 100 %</div>
         </div>
+
       </div>
 
-      {/* Filter Bar: Domain -> Tribe -> Team -> Person + View Switcher */}
+      {/* Filter Bar: Domain -> Tribe -> Team + Person Search and View Switcher */}
       <div className="resource-filter-bar">
         <div className="resource-view-mode-tabs">
           <button
@@ -430,7 +518,7 @@ export default function ResourcesView() {
             onClick={() => setViewMode('squads')}
           >
             <i className="fa-solid fa-people-group"></i>
-            <span>Team & tribes</span>
+            <span>Team &amp; tribes ({filteredTeamAggregates.length})</span>
           </button>
           <button
             type="button"
@@ -442,63 +530,8 @@ export default function ResourcesView() {
           </button>
         </div>
 
-        <div className="filter-group">
-          <span className="filter-label">Domän</span>
-          <select
-            className="filter-select"
-            value={selectedDomain}
-            onChange={(e) => {
-              setSelectedDomain(e.target.value);
-              setSelectedTribe('ALL');
-              setSelectedTeam('ALL');
-            }}
-          >
-            <option value="ALL">Alla domäner ({hierarchyData.domains.length})</option>
-            {hierarchyData.domains.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name} ({d.code})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="filter-group">
-          <span className="filter-label">Tribe</span>
-          <select
-            className="filter-select"
-            value={selectedTribe}
-            onChange={(e) => {
-              setSelectedTribe(e.target.value);
-              setSelectedTeam('ALL');
-            }}
-          >
-            <option value="ALL">Alla tribes ({availableTribes.length})</option>
-            {availableTribes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="filter-group">
-          <span className="filter-label">Team</span>
-          <select
-            className="filter-select"
-            value={selectedTeam}
-            onChange={(e) => setSelectedTeam(e.target.value)}
-          >
-            <option value="ALL">Alla team ({availableTeams.length})</option>
-            {availableTeams.map((tm) => (
-              <option key={tm.id} value={tm.id}>
-                {tm.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="filter-group" style={{ marginLeft: 'auto' }}>
-          <div className="search-input-wrapper" style={{ width: '200px' }}>
+        <div className="resource-filter-actions">
+          <div className="search-input-wrapper resource-search-wrapper">
             <i className="fa-solid fa-magnifying-glass"></i>
             <input
               type="text"
@@ -508,8 +541,100 @@ export default function ResourcesView() {
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
+          <button
+            type="button"
+            className={`btn btn-secondary btn-compact ${filtersOpen || activeFilterCount > 0 ? 'btn-toggled' : ''}`}
+            onClick={() => setFiltersOpen((open) => !open)}
+            title="Visa fler filter"
+            aria-expanded={filtersOpen}
+          >
+            <i className="fa-solid fa-filter"></i>
+            <span>Filter</span>
+            {activeFilterCount > 0 && <span className="count-pill">{activeFilterCount}</span>}
+          </button>
         </div>
       </div>
+      {filtersOpen && (
+        <div className="filter-bar resource-checkbox-filters" aria-label="Resursfilter">
+          {filterGroups.map(([key, label, options]) => (
+            <CheckboxFilter
+              key={key}
+              label={label}
+              options={options}
+              values={filters[key]}
+              onChange={(values) => {
+                if (key === 'domains') {
+                  setFilters((previous) => ({ ...previous, domains: values, tribes: null, teams: null }));
+                } else if (key === 'tribes') {
+                  setFilters((previous) => ({ ...previous, tribes: values, teams: null }));
+                } else {
+                  setFilters((previous) => ({ ...previous, teams: values }));
+                }
+              }}
+            />
+          ))}
+          <button
+            type="button"
+            className="btn-link"
+            onClick={clearFilters}
+            disabled={activeFilterCount === 0 && !searchQuery}
+          >
+            <i className="fa-solid fa-xmark"></i> Rensa filter
+          </button>
+        </div>
+      )}
+
+      <section className="resource-attention-panel" aria-labelledby="resource-attention-title">
+        <div className="resource-attention-header">
+          <div>
+            <h3 id="resource-attention-title">Resurser att granska</h3>
+            <p>
+              {summaryMetrics.overbookedMonthCount > 0
+                ? `Högsta överbelastningen under ${periodLabel}`
+                : summaryMetrics.underutilizedPeopleCount > 0
+                  ? `Lägst beläggning under ${periodLabel}`
+                  : `Belastningen under ${periodLabel}`}
+            </p>
+          </div>
+          <span className={`resource-attention-count${
+            summaryMetrics.overbookedMonthCount > 0
+              ? ''
+              : summaryMetrics.underutilizedPeopleCount > 0
+                ? ' low'
+                : ' clear'
+          }`}>
+            {summaryMetrics.overbookedMonthCount > 0
+              ? `${summaryMetrics.overbookedMonthCount} överbelastade personmånader`
+              : `${summaryMetrics.underutilizedPeopleCount} resurser under 60 %`}
+          </span>
+        </div>
+        {attentionItems.length > 0 ? (
+          <div className="resource-attention-list">
+            {attentionItems.map((item) => {
+              const monthIndex = item.period ? Number(item.period.split('-')[1]) - 1 : null;
+              return (
+                <div className={`resource-attention-item ${item.category}`} key={`${item.person.id}-${item.period || 'period'}`}>
+                  <div className="resource-attention-person">
+                    <strong>{item.person.name}</strong>
+                    <span>
+                      {item.person.team_name || 'Inget team'}
+                      {item.period ? ` · ${MONTH_NAMES[monthIndex]} ${item.period.slice(0, 4)}` : ''}
+                    </span>
+                  </div>
+                  <div className="resource-attention-load">
+                    <strong>{item.utilizationPct}%</strong>
+                    <span>{Math.round(item.demandHours)} / {item.capacityHours} h</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="resource-attention-empty">
+            Inga resurser ligger under 60 % eller över 100 % under {periodLabel}.
+          </p>
+        )}
+      </section>
 
       {/* 1. People Matrix View */}
       {viewMode === 'people' && (
@@ -517,54 +642,25 @@ export default function ResourcesView() {
           <div className="matrix-header-title">
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <i className="fa-solid fa-calendar-week" style={{ color: 'var(--primary)' }}></i>
-              <h3 style={{ fontSize: '15px', fontWeight: 700 }}>{year} resursutnyttjande per månad</h3>
+              <h3 style={{ fontSize: '15px', fontWeight: 700 }}>{periodLabel} · resursutnyttjande per månad</h3>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                (Klicka på en person för att se aktivitetsdetaljer • klicka på en cell för att justera kapacitet)
+                Klicka på en person för aktivitetsdetaljer · timmar visas som behov / kapacitet
+                {quarterFocus === 'ALL' ? ' · helårsvyn kan scrollas i sidled' : ''}
               </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-              <div className="util-legend">
-                <span className="util-legend-item">
-                  <span style={{ background: 'var(--util-overbooked)' }}></span>{'>100%'}
-                </span>
-                <span className="util-legend-item">
-                  <span style={{ background: 'var(--util-high)' }}></span>90–100%
-                </span>
-                <span className="util-legend-item">
-                  <span style={{ background: 'var(--util-optimal)' }}></span>{'<90%'}
-                </span>
-              </div>
-              <div className="zoom-switcher">
-                {['ALL', 'Q1', 'Q2', 'Q3', 'Q4'].map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    className={`zoom-btn ${quarterFocus === q ? 'active' : ''}`}
-                    onClick={() => setQuarterFocus(q)}
-                  >
-                    {q === 'ALL' ? 'Hela året' : q}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Day-based working days & capacity context for the visible months */}
-          <div className="working-days-strip">
-            <span className="working-days-label">
-              <i className="fa-solid fa-calendar-day"></i>
-              Arbetsdagar &amp; baslinje 40 h/vecka
-            </span>
-            {monthCapacityContext.map((mc) => (
-              <span
-                key={mc.month}
-                className="working-days-chip"
-                title={`${mc.label} ${year}: ${mc.workingDays} arbetsdagar · ${mc.baseline40.toFixed(1)} h vid 40 h/vecka`}
-              >
-                <strong>{mc.label}</strong> {mc.workingDays} dagar · {Math.round(mc.baseline40)} h
+            <div className="util-legend">
+              <span className="util-legend-item">
+                <span style={{ background: 'var(--util-overbooked)' }}></span>{'>100% överbelastad'}
               </span>
-            ))}
+              <span className="util-legend-item">
+                <span style={{ background: 'var(--util-high)' }}></span>90–100% hög
+              </span>
+              <span className="util-legend-item">
+                <span style={{ background: 'var(--util-optimal)' }}></span>60–89% balanserad
+              </span>
+              <span className="util-legend-note">{'<60% låg beläggning (neutral)'}</span>
+            </div>
           </div>
 
           <div className="matrix-table-wrapper">
@@ -580,11 +676,11 @@ export default function ResourcesView() {
                       </th>
                     );
                   })}
-                  <th style={{ textAlign: 'center', minWidth: '95px' }}>Årsmedel</th>
+                  <th style={{ textAlign: 'center', minWidth: '110px' }}>Period</th>
                 </tr>
               </thead>
               <tbody>
-                {filteredPeople.map((pm) => {
+                {sortedPeople.map((pm) => {
                   const p = pm.person;
                   const isExpanded = expandedPersonId === p.id;
                   const weeklyHours = p.default_weekly_hours ?? 40;
@@ -659,13 +755,14 @@ export default function ResourcesView() {
                           return (
                             <td key={m} className="util-cell">
                               <div
-                                className={`util-badge-box ${statusClass}`}
+                                className={`util-badge-box ${statusClass}${canEdit ? ' editable' : ''}`}
                                 title={tooltip}
                                 onClick={canEdit ? (e) => handleOpenCapEditor(p, m, mData.capacityHours, e) : undefined}
+                                aria-label={`${p.name}, ${m}: ${mData.utilizationPct}% utnyttjande, ${Math.round(mData.demandHours)} av ${mData.capacityHours} timmar`}
                               >
                                 <span>{mData.utilizationPct}%</span>
                                 <span className="util-hours-sub">
-                                  {Math.round(mData.demandHours)}/{mData.capacityHours}h
+                                  {Math.round(mData.demandHours)} / {mData.capacityHours} h
                                 </span>
                               </div>
                             </td>
@@ -673,10 +770,10 @@ export default function ResourcesView() {
                         })}
 
                         <td className="util-cell" style={{ fontWeight: 800 }}>
-                          <div className={`util-badge-box ${utilizationClass(pm.annualSummary.avgUtilization)}`}>
-                            <span>{pm.annualSummary.avgUtilization}%</span>
+                          <div className={`util-badge-box ${utilizationClass(pm.periodSummary.utilizationPct)}`}>
+                            <span>{pm.periodSummary.utilizationPct}%</span>
                             <span className="util-hours-sub">
-                              {Math.round(pm.annualSummary.totalDemand)}/{pm.annualSummary.totalCapacity}h
+                              {Math.round(pm.periodSummary.totalDemand)} / {pm.periodSummary.totalCapacity} h
                             </span>
                           </div>
                         </td>
@@ -744,7 +841,9 @@ export default function ResourcesView() {
           <div className="matrix-header-title">
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
               <h3 style={{ fontSize: '15px', fontWeight: 700 }}>Team &amp; tribe — sammanfattat utnyttjande</h3>
-              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Behov mot kapacitet per team, samlat över månader</span>
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                Behov mot kapacitet per team{quarterFocus === 'ALL' ? ' · scrolla i sidled för hela året' : ''}
+              </span>
             </div>
             <div className="util-legend">
               <span className="util-legend-item">
@@ -754,26 +853,10 @@ export default function ResourcesView() {
                 <span style={{ background: 'var(--util-high)' }}></span>90–100%
               </span>
               <span className="util-legend-item">
-                <span style={{ background: 'var(--util-optimal)' }}></span>{'<90%'}
+                <span style={{ background: 'var(--util-optimal)' }}></span>60–89%
               </span>
+              <span className="util-legend-note">{'<60% låg beläggning (neutral)'}</span>
             </div>
-          </div>
-
-          {/* Day-based working days & capacity context for the visible months */}
-          <div className="working-days-strip">
-            <span className="working-days-label">
-              <i className="fa-solid fa-calendar-day"></i>
-              Arbetsdagar &amp; baslinje 40 h/vecka
-            </span>
-            {monthCapacityContext.map((mc) => (
-              <span
-                key={mc.month}
-                className="working-days-chip"
-                title={`${mc.label} ${year}: ${mc.workingDays} arbetsdagar · ${mc.baseline40.toFixed(1)} h vid 40 h/vecka`}
-              >
-                <strong>{mc.label}</strong> {mc.workingDays} wd · {mc.baseline40.toFixed(1)} h
-              </span>
-            ))}
           </div>
 
           <div className="matrix-table-wrapper">
@@ -781,6 +864,7 @@ export default function ResourcesView() {
               <thead>
                 <tr>
                   <th style={{ minWidth: '260px' }}>Team</th>
+                  <th style={{ minWidth: '170px' }}>Tribe</th>
                   {visibleMonths.map((m) => {
                     const monthIdx = parseInt(m.split('-')[1], 10) - 1;
                     return (
@@ -792,7 +876,13 @@ export default function ResourcesView() {
                 </tr>
               </thead>
               <tbody>
-                {Object.values(capacityData.teamAggregates || {}).map((tm) => {
+                {filteredTeamAggregates.length === 0 ? (
+                  <tr>
+                    <td colSpan={visibleMonths.length + 2} style={{ padding: '24px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      Inga team matchar de valda filtren.
+                    </td>
+                  </tr>
+                ) : filteredTeamAggregates.map((tm) => {
                   const isPseudoRow = tm.id === 'unassigned-team';
                   return (
                     <tr key={tm.id}>
@@ -833,15 +923,21 @@ export default function ResourcesView() {
                           )}
                         </div>
                       </td>
+                      <td>
+                        <span className="badge badge-tribe matrix-tribe-badge">
+                          {tm.tribe_id ? tribeNameById.get(tm.tribe_id) || 'Okänd tribe' : 'Ingen tribe'}
+                        </span>
+                      </td>
 
                       {visibleMonths.map((m) => {
                         const mData = tm.monthlyData[m] || { capacity: 0, demand: 0, utilizationPct: 0, status: 'OPTIMAL' };
+                        const statusClass = utilizationClass(mData.utilizationPct);
                         return (
                           <td key={m} className="util-cell">
-                            <div className={`util-badge-box ${utilizationClass(mData.utilizationPct)}`}>
+                            <div className={`util-badge-box ${statusClass}`}>
                               <span>{mData.utilizationPct}%</span>
                               <span className="util-hours-sub">
-                                {Math.round(mData.demand)}/{mData.capacity}h
+                                {Math.round(mData.demand)} / {mData.capacity} h
                               </span>
                             </div>
                           </td>
@@ -860,7 +956,7 @@ export default function ResourcesView() {
       {viewMode === 'chart' && (
         <div className="matrix-container chart-container">
           <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-            {year} organisationens månadssbehov mot tillgänglig kapacitet
+            {periodLabel} · valt urvals behov mot tillgänglig kapacitet
           </h3>
           <div className="chart-legend">
             <span className="chart-legend-item">
@@ -873,7 +969,10 @@ export default function ResourcesView() {
             </span>
             <span className="chart-legend-item">
               <span className="chart-legend-swatch" style={{ background: 'var(--util-optimal)' }}></span>
-              Optimal ({'<90%'})
+              Balanserad (60–89%)
+            </span>
+            <span className="chart-legend-item">
+              Låg beläggning ({'<60%'}, neutral)
             </span>
             <span className="chart-legend-item">
               <span className="chart-legend-swatch" style={{ background: 'rgba(148, 163, 184, 0.3)' }}></span>
@@ -882,19 +981,20 @@ export default function ResourcesView() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {capacityData.months.map((m, idx) => {
-              const pData = capacityData.portfolioAggregate?.monthlyData[m];
+            {visibleMonths.map((m) => {
+              const pData = filteredPortfolioMonthlyData[m];
               if (!pData) return null;
               const maxVal = chartMax;
               const demWidth = `${(pData.demand / maxVal) * 100}%`;
               const capWidth = `${(pData.capacity / maxVal) * 100}%`;
               const [yy, mm] = m.split('-').map(Number);
+              const monthIdx = mm - 1;
               const statusClass = utilizationClass(pData.utilizationPct);
 
               return (
                 <div key={m} className="chart-bar-row">
                   <div className="chart-month-label">
-                    <span>{MONTH_NAMES[idx]} {year}</span>
+                    <span>{MONTH_NAMES[monthIdx]} {yy}</span>
                     <span className="chart-month-sub">
                       {getWorkingDaysInMonth(yy, mm)} arbetsdagar · {pData.capacity} h kapacitet
                     </span>

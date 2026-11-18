@@ -5,8 +5,7 @@ import { guard, can, visibleProjectIds } from '../services/permissions.js';
 
 const router = Router();
 
-// GET decisions — VD ser alla, övriga (CHEF/PL) ser beslut i sina projekt.
-// SALJARE har ingen management-data → 403.
+// GET decisions — VD ser alla, övriga management-roller ser sina projekt.
 router.get('/', (req, res) => {
   try {
     if (!can(req.user.role, 'management.view')) {
