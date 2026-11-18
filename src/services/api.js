@@ -39,7 +39,10 @@ export const api = {
   savePreferences: data => fetchJson('/auth/preferences', { method: 'PUT', body: JSON.stringify(data), keepalive: true }),
   getFx: () => fetchJson('/fx'),
   getUsers: () => fetchJson('/auth/users'),
+  getProjectOptions: () => fetchJson('/auth/users/project-options'),
   createUser: data => fetchJson('/auth/users', { method: 'POST', body: JSON.stringify(data) }),
+  updateUserRole: (id, role) => fetchJson(`/auth/users/${id}`, { method: 'PUT', body: JSON.stringify({ role }) }),
+  setUserProjects: (id, projectIds) => fetchJson(`/auth/users/${id}/projects`, { method: 'PUT', body: JSON.stringify({ projectIds }) }),
   updateSchedule: (id, data) => fetchJson(`/projects/work-items/${id}/schedule`, { method: 'PATCH', body: JSON.stringify(data) }),
   // Hierarchy
   getHierarchy: () => fetchJson('/hierarchy'),

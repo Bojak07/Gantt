@@ -8,10 +8,15 @@ const CURRENT_YEAR = new Date().getFullYear();
 // Demo-användare med fasta ID:n (idempotent upsert — bevaras vid reset).
 // Lösenorden listas i README.md.
 const DEMO_USERS = [
+  ['user-admin', 'admin', 'Alex Admin', 'ADMIN', 'admin123'],
   ['user-vd', 'vd1', 'Anna Andersson', 'VD', 'vd123'],
-  ['user-chef', 'chef', 'Björn Berg', 'CHEF', 'chef123'],
+  ['user-chef', 'chef', 'Björn Berg', 'OPERATIONS_MANAGER', 'chef123'],
+  ['user-sales-manager', 'saljchef', 'Elin Ek', 'SALJCHEF', 'saljchef123'],
+  ['user-executor', 'utforare', 'Filip Fors', 'UTFORARE', 'utforare123'],
+  ['user-cfo', 'cfo', 'Greta Gran', 'CFO', 'cfo123'],
   ['user-pl', 'pl1', 'Carla Costa', 'PROJEKTLEDARE', 'pl123'],
-  ['user-saljare', 'saljare', 'David Dahl', 'SALJARE', 'saljare123']
+  ['user-saljare', 'saljare', 'David Dahl', 'SALJARE', 'saljare123'],
+  ['user-pmo', 'pmo', 'Hanna Holm', 'PMO', 'pmo123']
 ];
 
 export function ensureDemoUsers(db = getDatabase()) {
@@ -40,6 +45,7 @@ export function seedDatabase(db = getDatabase()) {
 
   // Clean existing tables
   const tables = [
+    'project_members',
     'share_tokens',
     'risks',
     'issues',
@@ -386,6 +392,18 @@ export function seedDatabase(db = getDatabase()) {
 
   // 13. Demo-användare (fasta ID:n, upsert — bevaras även vid reset)
   ensureDemoUsers(db);
+  const addMember = db.prepare('INSERT OR IGNORE INTO project_members (project_id, user_id) VALUES (?, ?)');
+  [
+    ['proj-1', 'user-executor'],
+    ['proj-1', 'user-cfo'],
+    ['proj-2', 'user-cfo'],
+    ['proj-3', 'user-cfo'],
+    ['proj-4', 'user-sales-manager'],
+    ['proj-1', 'user-pmo'],
+    ['proj-2', 'user-pmo'],
+    ['proj-3', 'user-pmo'],
+    ['proj-4', 'user-pmo']
+  ].forEach(member => addMember.run(...member));
 
   // Log initial change
   logChange(db, 'SYSTEM', 'ALL', 'RESET', 'Demodata återställd till ursprungligt läge.');

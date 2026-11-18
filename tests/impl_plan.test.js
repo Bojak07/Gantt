@@ -40,7 +40,7 @@ test('ImplPlan: GET /api/projects contains enriched fields and R/G/Y statuses', 
       assert.ok(VALID.includes(ph.status), `phase status ${ph.status} not R/G/Y`);
       for (const wi of ph.workItems) {
         assert.ok(VALID.includes(wi.status), `work item status ${wi.status} not R/G/Y`);
-        assert.ok(wi.budget !== undefined, 'work item budget missing');
+          assert.equal(wi.budget, undefined, 'VD does not see activity-level budgets');
       }
     }
   }
@@ -54,6 +54,9 @@ test('ImplPlan: GET /api/projects contains enriched fields and R/G/Y statuses', 
   assert.ok(withMilestone, 'no project has nextMilestone');
   assert.ok(withMilestone.nextMilestone.name);
   assert.match(withMilestone.nextMilestone.date, /^\d{4}-\d{2}-\d{2}$/);
+
+  const financeData = await (await fetchAs('CFO', `${BASE_URL}/projects`)).json();
+  assert.ok(financeData.flatWorkItems.some(item => typeof item.budget === 'number'), 'CFO can see activity-level budgets within assigned projects');
 });
 
 test('ImplPlan: share-länk (tokeniserad, strikt read-only)', async () => {
@@ -70,8 +73,9 @@ test('ImplPlan: share-länk (tokeniserad, strikt read-only)', async () => {
   assert.equal(getRes.ok, true);
   const bundle = await getRes.json();
   assert.equal(bundle.project.id, 'proj-3');
-  assert.ok(bundle.project.totalBudget > 0);
+  assert.equal(bundle.project.totalBudget, undefined, 'extern delning visar inte ekonomiska uppgifter');
   assert.ok(Array.isArray(bundle.workItems) && bundle.workItems.length > 0);
+  assert.equal(bundle.workItems[0].budget, undefined);
   assert.ok(Array.isArray(bundle.dependencies));
   assert.ok(bundle.hierarchy && bundle.hierarchy.domains.length >= 3);
   assert.ok(Array.isArray(bundle.risks) && bundle.risks.length >= 1);

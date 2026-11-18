@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
 import { calculateMonthlyDemandForAssignment, getDynamicMonthlyCapacity, getWorkingDaysInMonth } from '../services/calculations.js';
-import { can, guard } from '../services/permissions.js';
+import { can, guard, visibleProjectIds, visibleResourceScope } from '../services/permissions.js';
 
 const router = Router();
 
@@ -19,7 +19,9 @@ router.get('/matrix', (req, res) => {
       return res.status(403).json({ error: 'Din roll tillåter inte att visa resurskapacitet.' });
     }
 
-    const people = db.prepare(`
+    const resourceScope = visibleResourceScope(db, req.user);
+    const visibleProjects = visibleProjectIds(db, req.user);
+    let people = db.prepare(`
       SELECT p.*, t.name as team_name, t.code as team_code, tr.id as tribe_id, tr.name as tribe_name, tr.code as tribe_code, d.id as domain_id, d.name as domain_name, d.code as domain_code
       FROM people p
       LEFT JOIN teams t ON p.team_id = t.id
@@ -27,20 +29,29 @@ router.get('/matrix', (req, res) => {
       LEFT JOIN domains d ON tr.domain_id = d.id
       ORDER BY d.name, tr.name, t.name, p.name
     `).all();
+    if (resourceScope) {
+      people = people.filter(person => resourceScope.personIds.has(person.id) || resourceScope.teamIds.has(person.team_id));
+    }
 
-    const capacityRecords = db.prepare('SELECT * FROM capacity_records').all();
+    const allowedPersonIds = new Set(people.map(person => person.id));
+    const capacityRecords = db.prepare('SELECT * FROM capacity_records').all()
+      .filter(record => allowedPersonIds.has(record.person_id));
     const capacityMap = {};
     capacityRecords.forEach((c) => {
       capacityMap[`${c.person_id}-${c.year_month}`] = c.capacity_hours;
     });
 
+    const scopeSql = visibleProjects === null
+      ? '1=1'
+      : `pr.id IN (${visibleProjects.length ? visibleProjects.map(() => '?').join(', ') : 'NULL'})`;
     const assignments = db.prepare(`
       SELECT a.*, w.start_date, w.end_date, w.name as work_item_name, ph.name as phase_name, pr.name as project_name
       FROM assignments a
       JOIN work_items w ON a.work_item_id = w.id
       JOIN phases ph ON w.phase_id = ph.id
       JOIN projects pr ON ph.project_id = pr.id
-    `).all();
+      WHERE ${scopeSql}
+    `).all(...(visibleProjects || []));
 
     // Compute month-by-month demand and capacity per person
     const peopleMetrics = people.map((person) => {
@@ -242,7 +253,10 @@ router.get('/records', (req, res) => {
       return res.status(403).json({ error: 'Din roll tillåter inte att visa resurskapacitet.' });
     }
     const records = db.prepare('SELECT * FROM capacity_records ORDER BY year_month ASC').all();
-    res.json(records);
+    const scope = visibleResourceScope(db, req.user);
+    res.json(scope
+      ? records.filter(record => scope.personIds.has(record.person_id) || scope.teamIds.has(record.team_id))
+      : records);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

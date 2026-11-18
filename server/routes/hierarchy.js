@@ -1,18 +1,30 @@
 import { Router } from 'express';
 import { getDatabase } from '../db/database.js';
 import { logChange } from '../services/audit.js';
-import { guard } from '../services/permissions.js';
+import { can, guard, visibleResourceScope } from '../services/permissions.js';
 
 const router = Router();
 
 // GET full hierarchy
 router.get('/', (req, res) => {
   try {
+    if (!can(req.user.role, 'capacity.view') && !can(req.user.role, 'hierarchy.manage')) {
+      return res.status(403).json({ error: 'Din roll tillåter inte att visa resursorganisationen.' });
+    }
     const db = getDatabase();
-    const domains = db.prepare('SELECT * FROM domains ORDER BY code ASC, name ASC').all();
-    const tribes = db.prepare('SELECT * FROM tribes ORDER BY code ASC, name ASC').all();
-    const teams = db.prepare('SELECT * FROM teams ORDER BY code ASC, name ASC').all();
-    const people = db.prepare('SELECT * FROM people ORDER BY name ASC').all();
+    let domains = db.prepare('SELECT * FROM domains ORDER BY code ASC, name ASC').all();
+    let tribes = db.prepare('SELECT * FROM tribes ORDER BY code ASC, name ASC').all();
+    let teams = db.prepare('SELECT * FROM teams ORDER BY code ASC, name ASC').all();
+    let people = db.prepare('SELECT * FROM people ORDER BY name ASC').all();
+    const scope = visibleResourceScope(db, req.user);
+    if (scope) {
+      people = people.filter(person => scope.personIds.has(person.id) || scope.teamIds.has(person.team_id));
+      teams = teams.filter(team => scope.teamIds.has(team.id));
+      const tribeIds = new Set(teams.map(team => team.tribe_id));
+      tribes = tribes.filter(tribe => tribeIds.has(tribe.id));
+      const domainIds = new Set(tribes.map(tribe => tribe.domain_id));
+      domains = domains.filter(domain => domainIds.has(domain.id));
+    }
 
     // Assemble nested tree
     const tree = domains.map((domain) => {

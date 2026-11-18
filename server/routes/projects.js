@@ -15,7 +15,31 @@ function touchProject(db, projectId) {
 }
 
 function inClause(ids) {
-  return `IN (${ids.map(() => '?').join(', ')})`;
+  return ids.length ? `IN (${ids.map(() => '?').join(', ')})` : 'IN (NULL)';
+}
+
+function restrictFinancialDetails(result, role) {
+  if (role === 'CFO') return;
+  const summaryAllowed = role === 'VD';
+  const phases = new Set(result.flatPhases);
+  result.projects.forEach(project => {
+    if (!summaryAllowed) {
+      delete project.budget;
+      delete project.totalBudget;
+    }
+    project.phases.forEach(phase => phases.add(phase));
+  });
+  phases.forEach(phase => {
+    delete phase.budget;
+    delete phase.totalBudget;
+  });
+  result.flatWorkItems.forEach(item => { delete item.budget; });
+}
+
+function workItemResponse(item, role) {
+  const response = { ...item };
+  if (role !== 'CFO') delete response.budget;
+  return response;
 }
 
 function projectIdOfPhase(db, phaseId) {
@@ -133,12 +157,14 @@ router.get('/', (req, res) => {
       };
     });
 
-    res.json({
+    const result = {
       projects: fullProjects,
       flatPhases: rolledPhases,
       flatWorkItems: workItemsWithMeta,
       dependencies: rawDependencies
-    });
+    };
+    restrictFinancialDetails(result, req.user.role);
+    res.json(result);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -149,6 +175,7 @@ router.post('/projects', (req, res) => {
   try {
     const { name, code, description, status, start_date, end_date, owner_id, budget } = req.body;
     if (!name || !code) return res.status(400).json({ error: 'Name och kod är obligatoriska.' });
+    if (budget !== undefined) return res.status(403).json({ error: 'Ekonomiska fält hanteras separat och kan inte ändras här.' });
     if (status && !VALID_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
     }
@@ -185,6 +212,7 @@ router.put('/projects/:id', (req, res) => {
   try {
     const { id } = req.params;
     const { name, code, description, status, start_date, end_date, owner_id, budget } = req.body;
+    if (budget !== undefined) return res.status(403).json({ error: 'Ekonomiska fält hanteras separat och kan inte ändras här.' });
     if (status && !VALID_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
     }
@@ -208,6 +236,7 @@ router.put('/projects/:id', (req, res) => {
     );
     logChange(db, 'PROJECT', id, 'UPDATE', `Updated project ${id}`);
     const updated = db.prepare('SELECT * FROM projects WHERE id = ?').get(id);
+    if (req.user.role !== 'CFO') delete updated.budget;
     res.json(updated);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -306,6 +335,7 @@ router.post('/work-items', (req, res) => {
     if (status && !VALID_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
     }
+    if (budget !== undefined) return res.status(403).json({ error: 'Ekonomiska fält hanteras separat och kan inte ändras här.' });
 
     const db = getDatabase();
     if (!guard(req, res, 'workitem.create', projectIdOfPhase(db, phase_id))) return;
@@ -356,6 +386,7 @@ router.put('/work-items/:id', (req, res) => {
   try {
     const { id } = req.params;
     const { phase_id, name, description, start_date, end_date, progress, status, is_milestone, milestone_status, priority, budget, assignments, dependencies } = req.body;
+    if (budget !== undefined) return res.status(403).json({ error: 'Ekonomiska fält hanteras separat och kan inte ändras här.' });
     if (status && !VALID_STATUSES.includes(status)) {
       return res.status(400).json({ error: 'Status måste vara GREEN, YELLOW eller RED.' });
     }
@@ -422,7 +453,7 @@ router.put('/work-items/:id', (req, res) => {
     if (progressChanged || depsChanged) syncMilestoneStatusesForPhase(db, itemRow?.phase_id);
     logChange(db, 'WORK_ITEM', id, 'UPDATE', `Updated work item ${id}`);
     const updated = db.prepare('SELECT * FROM work_items WHERE id = ?').get(id);
-    res.json({ ...updated, conflicts: dependencyConflicts(db.prepare('SELECT * FROM work_items').all(), db.prepare('SELECT * FROM dependencies').all()) });
+    res.json({ ...workItemResponse(updated, req.user.role), conflicts: dependencyConflicts(db.prepare('SELECT * FROM work_items').all(), db.prepare('SELECT * FROM dependencies').all()) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -451,7 +482,7 @@ router.patch('/work-items/:id/schedule', (req, res) => {
     const updated = db.prepare('SELECT * FROM work_items WHERE id = ?').get(item.id);
     const conflicts = dependencyConflicts(db.prepare('SELECT * FROM work_items').all(), db.prepare('SELECT * FROM dependencies').all());
     db.exec('COMMIT');
-    res.json({ ...updated, conflicts });
+    res.json({ ...workItemResponse(updated, req.user.role), conflicts });
   } catch (err) {
     if (db.isTransaction) db.exec('ROLLBACK');
     res.status(500).json({ error: err.message });

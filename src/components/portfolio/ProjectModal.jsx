@@ -20,7 +20,7 @@ const defaultEnd = () => {
 };
 
 export default function ProjectModal({ isOpen, onClose, initialProject = null }) {
-  const { hierarchyData, refreshAll, addToast } = useApp();
+  const { hierarchyData, refreshAll, addToast, canSeeFinanceDetails } = useApp();
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
@@ -72,7 +72,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
         start_date: startDate,
         end_date: endDate,
         owner_id: ownerId || null,
-        budget: budget !== '' ? Number(budget) : 0
+        ...(canSeeFinanceDetails ? { budget: budget !== '' ? Number(budget) : 0 } : {})
       };
 
       if (initialProject?.id) {
@@ -166,7 +166,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
                 </select>
               </div>
 
-              <div className="form-group">
+              {canSeeFinanceDetails && <div className="form-group">
                 <label className="form-label">Budget (USD)</label>
                 <input
                   type="number"
@@ -177,7 +177,7 @@ export default function ProjectModal({ isOpen, onClose, initialProject = null })
                   value={budget}
                   onChange={(e) => setBudget(e.target.value)}
                 />
-              </div>
+              </div>}
             </div>
 
             <div className="form-row">

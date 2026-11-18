@@ -1,4 +1,4 @@
-// CDP-check: "Byt roll (demo)"-knapparna syns utan scroll i VD-rollen.
+// CDP-check: "Byt roll (demo)"-knapparna syns utan scroll för Admin.
 import { spawn } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -78,9 +78,9 @@ async function main() {
   }
   await wait(800);
 
-  // Logga in som VD
-  await cdp.eval(setVal('Användarnamn', 'vd1'));
-  await cdp.eval(setVal('Lösenord', 'vd123'));
+  // Logga in som Admin
+  await cdp.eval(setVal('Användarnamn', 'admin'));
+  await cdp.eval(setVal('Lösenord', 'admin123'));
   await cdp.eval(`(() => { const b = [...document.querySelectorAll('.account-card button')].find(x => x.textContent.includes('Logga in')); b.click(); })()`);
   for (let i = 0; i < 30; i++) {
     if (await cdp.eval(`!!document.querySelector('.nav-tab-btn')`).catch(() => false)) break;
@@ -104,7 +104,7 @@ async function main() {
     };
   })()`);
   console.log(JSON.stringify(m, null, 1));
-  const allVisible = m.buttons.every((b) => b.visible || b.label === 'VD');
+  const allVisible = m.buttons.every((b) => b.visible || b.label === 'Admin');
   console.log(allVisible ? 'OK: alla rollknappar syns (VD-knappen är disabled som aktuell roll)' : 'FAIL: någon knapp syns inte');
   if (!allVisible) process.exitCode = 1;
 

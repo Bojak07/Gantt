@@ -5,25 +5,50 @@ import { VIEW_ITEMS } from '../../utils/navigation.js';
 import '../../styles/dashboard.css';
 
 const ROLE_INTROS = {
+  ADMIN: {
+    title: 'Här hanterar du konton, roller och arbetsytans åtkomst.',
+    description: 'Projektdata visas bara när den har tilldelats enligt användarens behörighet.',
+    focus: 'Ge varje person minsta behörighet som behövs och tilldela endast relevanta projekt.'
+  },
   VD: {
     title: 'Här får du överblick över hela verksamheten.',
-    description: 'Följ projektens status och gå vidare till resurser, management eller presentation.',
+    description: 'Följ portföljens status och ekonomiska sammanfattning, resurser och viktiga beslut.',
     focus: 'Håll koll på projekt som behöver uppmärksamhet och följ upp portföljens utveckling.'
   },
-  CHEF: {
-    title: 'Här samlar du projekt, planering och resurser.',
-    description: 'Följ teamens arbete och öppna de verktyg du behöver för att planera och prioritera.',
-    focus: 'Fördela arbetet, följ projektens framdrift och fånga upp hinder i tid.'
+  SALJCHEF: {
+    title: 'Här ser du de projekt som du eller ditt säljteam har tilldelats.',
+    description: 'Följ projektöversikten. Sälj-pipeline och affärsöverlämning planeras som en separat funktion.',
+    focus: 'Håll säljansvar och projektåtkomst avgränsade till rätt team.'
+  },
+  SALJARE: {
+    title: 'Här ser du de projekt som har tilldelats dig.',
+    description: 'Följ projektstatus och milstolpar utan åtkomst till interna ekonomidetaljer.',
+    focus: 'Använd projektöversikten för att hitta rätt status och nästa viktiga milstolpe.'
   },
   PROJEKTLEDARE: {
     title: 'Här ser du vad som händer i dina projekt.',
     description: 'Följ planen, arbeta med risker och beslut och förbered en projektpresentation.',
     focus: 'Håll aktiviteter, milstolpar och beslut i rörelse genom hela projektet.'
   },
-  SALJARE: {
-    title: 'Här får du en snabb bild av projektläget.',
-    description: 'Följ projektstatus, budget och milstolpar i portföljen och projektplanen.',
-    focus: 'Använd projektöversikten för att hitta rätt status och nästa viktiga milstolpe.'
+  UTFORARE: {
+    title: 'Här ser du de projekt som du har tilldelats.',
+    description: 'Få överblick över projektplanen. Utförarspecifik uppgiftsrapportering byggs i en senare etapp.',
+    focus: 'Fokusera på din tilldelning och flagga hinder i projektets arbetsflöde.'
+  },
+  CFO: {
+    title: 'Här ser du ekonomiska uppgifter för dina tilldelade projekt.',
+    description: 'Ekonomiska detaljer är avskilda från projektplanering och begränsade till din åtkomst.',
+    focus: 'Följ budgetar och ekonomiskt utfall för projekt inom ditt ansvarsområde.'
+  },
+  OPERATIONS_MANAGER: {
+    title: 'Här samlar du projekt, planering och resurser.',
+    description: 'Följ teamens arbete och öppna verktyg för att planera och prioritera leveransen.',
+    focus: 'Fördela arbetet, följ projektens framdrift och fånga upp hinder i tid.'
+  },
+  PMO: {
+    title: 'Här följer du portföljens projekt inom din tilldelning.',
+    description: 'Följ leveransstatus, resurser och beslut. Standarder och stage gates byggs vidare senare.',
+    focus: 'Synliggör avvikelser och stöd konsekvent projektstyrning.'
   }
 };
 
@@ -57,14 +82,16 @@ export default function DashboardView() {
       items
     };
   });
-  const roleMetric = role === 'VD' || role === 'CHEF'
+  const roleMetric = ['VD', 'OPERATIONS_MANAGER', 'PMO'].includes(role)
     ? { label: 'Medarbetare', value: hierarchyData.people.length, icon: 'fa-users' }
     : role === 'PROJEKTLEDARE'
       ? { label: 'Beslut i loggen', value: decisions.length, icon: 'fa-scale-balanced' }
+      : role === 'CFO'
+        ? { label: 'Projektbudget', value: formatMoney(projects.reduce((sum, project) => sum + (Number(project.totalBudget) || 0), 0)), icon: 'fa-wallet' }
       : {
-          label: 'Projektbudget',
-          value: formatMoney(projects.reduce((sum, project) => sum + (Number(project.totalBudget) || 0), 0)),
-          icon: 'fa-wallet'
+          label: 'Projekt inom din åtkomst',
+          value: projects.length,
+          icon: 'fa-folder-open'
         };
 
   const openView = (viewId) => {
@@ -99,7 +126,7 @@ export default function DashboardView() {
     </ul>
   );
 
-  const roleMetricDetail = role === 'VD' || role === 'CHEF' ? (
+  const roleMetricDetail = ['VD', 'OPERATIONS_MANAGER', 'PMO'].includes(role) ? (
     <ul className="dashboard-stat-list dashboard-stat-list-avatars">
       {people.length === 0 && <li className="dashboard-stat-empty">Inga medarbetare</li>}
       {people.map((person) => (
@@ -117,13 +144,22 @@ export default function DashboardView() {
         </li>
       ))}
     </ul>
-  ) : (
+  ) : role === 'CFO' ? (
     <ul className="dashboard-stat-list">
       {projects.length === 0 && <li className="dashboard-stat-empty">Inga projekt</li>}
       {projects.map((project) => (
         <li key={project.id} className="dashboard-stat-item dashboard-stat-item-budget">
           <span className="dashboard-stat-item-name">{project.name}</span>
           <span className="dashboard-stat-item-sub">{formatMoney(project.totalBudget)}</span>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <ul className="dashboard-stat-list">
+      {projects.length === 0 && <li className="dashboard-stat-empty">Inga projekt</li>}
+      {projects.map((project) => (
+        <li key={project.id} className="dashboard-stat-item">
+          <span className="dashboard-stat-item-name">{project.name}</span>
         </li>
       ))}
     </ul>

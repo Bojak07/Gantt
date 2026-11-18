@@ -31,7 +31,7 @@ before(async () => {
   admin = setup.headers.get('set-cookie').split(';')[0];
   const editorUser = await (await request('/auth/users', 'POST', { username: 'editor-gantt', role: 'CHEF', password, name: 'CHEF' })).json();
   const viewerUser = await (await request('/auth/users', 'POST', { username: 'viewer-gantt', role: 'SALJARE', password, name: 'SALJARE' })).json();
-  assert.equal(editorUser.role, 'CHEF');
+  assert.equal(editorUser.role, 'OPERATIONS_MANAGER');
   assert.equal(viewerUser.role, 'SALJARE');
   // Seed-projekten ägs av raderade seed-användare; omfördela ägandet så testanvändarna ser dem.
   db.prepare('UPDATE projects SET owner_account_id = ? WHERE id IN (?, ?)').run(editorUser.id, 'proj-1', 'proj-2');
@@ -126,14 +126,14 @@ test('Schedule changes persist, validate ranges, report conflicts in both direct
   const moved = await request(`/projects/work-items/${b.id}/schedule`, 'PATCH', patch, editor);
   assert.equal(moved.status, 200);
   const body = await moved.json(); assert.ok(body.conflicts.some(c => c.successor_id === b.id));
-  const stored = (await (await request('/projects')).json()).flatWorkItems.find(i => i.id === b.id);
+  const stored = (await (await request('/projects', 'GET', undefined, editor)).json()).flatWorkItems.find(i => i.id === b.id);
   assert.equal(stored.start_date, '2026-10-22T09:00:00.000Z');
   assert.equal((await request(`/projects/work-items/${b.id}/schedule`, 'PATCH', patch, editor)).status, 409);
   assert.equal((await request(`/projects/work-items/${b.id}`, 'PUT', { end_date: '2026-10-21T07:00Z' }, editor)).status, 400);
   assert.equal((await request(`/projects/work-items/${b.id}/schedule`, 'PATCH', { ...patch, start_date: '2026-02-30', end_date: '2026-03-01' }, editor)).status, 400);
   assert.ok(dependencyConflicts([{ ...a, end_date: '2026-10-22T16:00Z' }, { ...b }], [{ predecessor_id: a.id, successor_id: b.id }]).length);
   const milestone = await create('Timed milestone', '2026-10-22T07:30Z', '2026-10-22T07:30Z', true);
-  const ics = await (await request(`/projects/${stored.project_id}/milestones.ics`)).text();
+  const ics = await (await request(`/projects/${stored.project_id}/milestones.ics`, 'GET', undefined, editor)).text();
   assert.match(ics, /DTSTART:20261022T073000Z/);
   const timedEvent = ics.split('BEGIN:VEVENT').find(event => event.includes(`UID:${milestone.id}@`));
   assert.ok(!timedEvent.includes('DTEND'), 'point milestones omit DTEND');

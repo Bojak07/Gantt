@@ -57,6 +57,15 @@ CREATE TABLE IF NOT EXISTS projects (
   FOREIGN KEY (owner_id) REFERENCES people(id) ON DELETE SET NULL
 );
 
+CREATE TABLE IF NOT EXISTS project_members (
+  project_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (project_id, user_id),
+  FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES app_users(id) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS phases (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
