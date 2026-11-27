@@ -7,7 +7,7 @@ import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
 
 const firebaseConfig = {
-  apiKey: 'AIzaSyDrzl1FhEDgQqq49K6c9DR8G5Vw2yS-zoE',
+  apiKey: 'AIzaSyCB1IWRe1Tsakk_h0nE-mQhibFqxtCZV4k',
   authDomain: 'gantt-9d2f2.firebaseapp.com',
   projectId: 'gantt-9d2f2',
   storageBucket: 'gantt-9d2f2.firebasestorage.app',
