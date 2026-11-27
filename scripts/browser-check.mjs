@@ -1,13 +1,42 @@
 // CDP-check: verifierar scroll i Resursvyn + presentations-banner/scope i en riktig browser.
-// Kör: node scripts/browser-check.mjs   (kräver att appen körs, t.ex. via docker på :8081)
+// Kör: node scripts/browser-check.mjs [app-url]
+// Utan URL startas vite-dev lokalt (appen pratar med Firebase, inte en lokal server).
 import { spawn } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const APP = process.argv[2] || 'http://localhost:8081';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, '..');
+
 const PORT = 9333;
 const profile = mkdtempSync(path.join(tmpdir(), 'chrome-'));
+
+const PORT_VITE = 5173;
+let vite = null;
+let APP = process.argv[2];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function waitFor(url, label, timeoutMs = 60000) {
+  for (let i = 0; i < Math.round(timeoutMs / 500); i++) {
+    try {
+      const res = await fetch(url);
+      if (res.ok || res.status === 304) return;
+    } catch {}
+    await wait(500);
+  }
+  throw new Error(`${label} did not become ready`);
+}
+
+if (!APP) {
+  vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--port', String(PORT_VITE), '--strictPort'], {
+    cwd: root,
+    windowsHide: true,
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  APP = `http://localhost:${PORT_VITE}/Gantt/`;
+}
 
 const chrome = spawn(
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -23,7 +52,6 @@ const chrome = spawn(
   { stdio: 'ignore', windowsHide: true }
 );
 
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const out = [];
 const log = (msg) => { out.push(msg); console.log(msg); };
 
@@ -58,6 +86,10 @@ class Cdp {
 }
 
 async function main() {
+  if (vite) {
+    await waitFor(APP, 'vite', 60000);
+    log('VITE up');
+  }
   const wsUrl = await getWsUrl();
   const ws = new WebSocket(wsUrl);
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
@@ -75,7 +107,29 @@ async function main() {
   await cdp.send('Runtime.enable');
   await cdp.send('Page.navigate', { url: APP });
 
-  // Vänta på att appen laddat (projects renderade)
+  // Vänta på inloggningsportalen eller nav-tabbar, logga sedan in om nötigt
+  let phase = null;
+  for (let i = 0; i < 60 && !phase; i++) {
+    phase = await cdp.eval(`(() => ({ gate: !!document.querySelector('.account-card'), nav: !!document.querySelector('.nav-tab-btn') }))()`).catch(() => null);
+    if (phase && (phase.gate || phase.nav)) break;
+    phase = null;
+    await wait(500);
+  }
+  if (phase && phase.gate && !phase.nav) {
+    const setVal = (labelText, value) => `(() => {
+      const label = [...document.querySelectorAll('.account-card label')].find(l => l.textContent.trim().startsWith(${JSON.stringify(labelText)}));
+      if (!label) throw new Error('label saknas: ' + ${JSON.stringify(labelText)});
+      const input = label.querySelector('input');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(input, ${JSON.stringify(value)});
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`;
+    await cdp.eval(setVal('E-post', 'vd@demo.local'));
+    await cdp.eval(setVal('Lösenord', 'vd1234'));
+    await cdp.eval(`(() => { const b = [...document.querySelectorAll('.account-card button')].find(x => x.textContent.includes('Logga in') || x.textContent.includes('Skapa konto')); if (!b) throw new Error('knapp saknas'); b.click(); })()`);
+  }
+
+  // Vänta på att appen laddat (grid renderade)
   let ready = false;
   for (let i = 0; i < 60 && !ready; i++) {
     ready = await cdp.eval(`!!document.querySelector('.nav-tab-btn')`).catch(() => false);
@@ -126,8 +180,10 @@ async function main() {
   const wheelAfter = await cdp.eval(`document.querySelector('.resources-view-container').scrollTop`);
   log(`wheel over table: ${JSON.stringify(wheel)} → container.scrollTop=${wheelAfter}`);
 
-  // --- TEST 2: Presentation utan valt projekt ---
-  await cdp.eval(`(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Presentation'))?.click(); })()`);
+  // Presentation når man via Management ("Starta presentation")
+  await cdp.eval(`(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Management'))?.click(); })()`);
+  await wait(800);
+  await cdp.eval(`document.querySelector('#mgmt-presentation')?.click()`);
   await wait(800);
   const presNoSel = await cdp.eval(`(() => {
     const banner = document.querySelector('.presentation-banner');
@@ -150,11 +206,15 @@ async function main() {
     catch (e) { throw new Error(`steg ${label}: ${e.message}`); }
   };
 
-  await evalStep('klicka Portfolj-tab', `(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Portfölj'))?.click(); })()`);
-  await wait(600);
+  await evalStep('till Start-sidan', `(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Start'))?.click(); })()`);
+  await wait(700);
+  await evalStep('öppna Portfölj via dashboard', `(() => { [...document.querySelectorAll('.dashboard-view-card')].find(b => b.dataset.openView === 'portfolio')?.click(); })()`);
+  await wait(800);
   await evalStep('klicka projektkort', `document.querySelector('.project-card')?.click()`);
-  await wait(600);
-  await evalStep('klicka Presentation-tab', `(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Presentation'))?.click(); })()`);
+  await wait(800);
+  await evalStep('till Management', `(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Management'))?.click(); })()`);
+  await wait(800);
+  await evalStep('klicka Starta presentation', `(() => { document.querySelector('#mgmt-presentation')?.click(); })()`);
   await wait(800);
   const presSel = await evalStep('läs scope-tilld', `(() => {
     const rows = document.querySelectorAll('.presentation-table tbody tr').length;
@@ -185,58 +245,120 @@ async function main() {
   })()`);
   log(`PRESENTATION Plan section: overflow=${planScroll.scrollH - planScroll.clientH}px (scrollH=${planScroll.scrollH}, clientH=${planScroll.clientH})`);
 
-  // --- TEST 4: Planvyn org-filter (domän + tribe) ---
+  // --- TEST 4: Planvyn org-filter (domän + tribe) via filter-bar ---
   await evalStep('klicka Plan-tab (org-filter)', `(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.trim()==='Plan')?.click(); })()`);
-  await wait(800);
-  const orgInfo = await evalStep('läs org-filter', `(() => {
-    const sels = [...document.querySelectorAll('.gantt-toolbar select')];
-    const find = (txt) => sels.find(s => s.options[0] && s.options[0].textContent === txt);
-    const domSel = find('Alla domäner');
-    const trbSel = find('Alla tribes');
-    if (!domSel || !trbSel) return { error: 'domän-/tribe-filter saknas i Planvyns toolbar' };
-    return {
-      domains: [...domSel.options].slice(1).map(o => o.value),
-      tribes: [...trbSel.options].slice(1).map(o => o.value),
-      baselineItems: document.querySelectorAll('.tree-row-item').length
-    };
-  })()`);
-  if (orgInfo.error) throw new Error(orgInfo.error);
-  log('PLAN ORG FILTER info: ' + JSON.stringify(orgInfo));
+  // Vänta tills Plan-vyn renderats och toolbar-knappen finns
+  let planReady = false;
+  for (let i = 0; i < 40 && !planReady; i++) {
+    planReady = await evalStep('Plan ready?', `!!document.querySelector('#plan-filter-toggle')`);
+    if (!planReady) await wait(400);
+  }
+  if (!planReady) throw new Error('Planvyn renderades inte');
+  // Plan-vyn öppnar ibland redan med filterbaren öppen (t.ex. projektfilter från en kort-klick)
+  let filterBarReady = await evalStep('filter-bar synlig?', `!!document.querySelector('#plan-filter-bar')`);
+  if (!filterBarReady) {
+    await evalStep('öppna filter-bar', `(() => { document.querySelector('#plan-filter-toggle')?.click(); return true; })()`);
+    for (let i = 0; i < 20 && !filterBarReady; i++) {
+      filterBarReady = await evalStep('Filter-bar ready?', `!!document.querySelector('#plan-filter-bar')`);
+      if (!filterBarReady) await wait(300);
+    }
+  }
+  if (!filterBarReady) throw new Error('Filteragren renderades inte');
 
-  const setFilter = async (label, value) => {
-    await evalStep(`sätt ${label}=${value}`, `(() => {
-      const sels = [...document.querySelectorAll('.gantt-toolbar select')];
-      const sel = sels.find(s => s.options[0] && s.options[0].textContent === ${JSON.stringify(label)});
-      if (!sel) throw new Error('select saknas: ' + ${JSON.stringify(label)});
-      const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
-      setter.call(sel, ${JSON.stringify(value)});
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
+  const filterMenuHtml = (label) => `(() => {
+    const f = [...document.querySelectorAll('#plan-filter-bar .gp-filter')].find(el => el.querySelector('.gp-filter-button')?.textContent.includes(${JSON.stringify(label)}));
+    if (!f) return null;
+    return { button: !!f.querySelector('.gp-filter-button'), menu: !!f.querySelector('.gp-filter-menu') };
+  })()`;
+
+  const openFilter = async (label) => {
+    const st = await evalStep(`menynöppen ${label}`, filterMenuHtml(label));
+    if (st?.menu) return;
+    await evalStep(`öppna ${label}-filter`, `(() => {
+      const btn = [...document.querySelectorAll('#plan-filter-bar .gp-filter-button')].find(b => b.textContent.includes(${JSON.stringify(label)}));
+      if (!btn) throw new Error('filter-knapp saknas: ' + ${JSON.stringify(label)});
+      btn.click();
+      return true;
     })()`);
-    await wait(400);
-    return await evalStep(`räkna rader efter ${label}=${value}`, `document.querySelectorAll('.tree-row-item').length`);
+    await wait(300);
   };
 
+  const filterOptions = async (label) => {
+    await openFilter(label);
+    const opts = await evalStep(`lista ${label}`, `(() => {
+      const menu = [...document.querySelectorAll('#plan-filter-bar .gp-filter')].find(el => el.querySelector('.gp-filter-button')?.textContent.includes(${JSON.stringify(label)}))?.querySelector('.gp-filter-menu');
+      return [...(menu?.querySelectorAll('input[type="checkbox"]') || [])].map(c => c.dataset.optionId);
+    })()`);
+    // rensa menyn tillbaka till "alla valda" och enbart lista (läs raderna igen)
+    await evalStep(`återställ ${label}-filter för visning`, `(() => {
+      const menu = [...document.querySelectorAll('#plan-filter-bar .gp-filter')].find(el => el.querySelector('.gp-filter-button')?.textContent.includes(${JSON.stringify(label)}))?.querySelector('.gp-filter-menu');
+      menu?.querySelector('[data-action="all"]')?.click();
+      return true;
+    })()`);
+    await wait(400);
+    return opts;
+  };
+
+  const setFilter = async (label, optionId) => {
+    await openFilter(label);
+    await evalStep(`rensa ${label}`, `(() => {
+      const menu = [...document.querySelectorAll('#plan-filter-bar .gp-filter')].find(el => el.querySelector('.gp-filter-button')?.textContent.includes(${JSON.stringify(label)}))?.querySelector('.gp-filter-menu');
+      if (!menu) throw new Error('menyn saknas');
+      menu.querySelector('[data-action="none"]')?.click();
+    })()`);
+    await wait(400);
+    await evalStep(`sätt ${label}=${optionId}`, `(() => {
+      const menu = [...document.querySelectorAll('#plan-filter-bar .gp-filter')].find(el => el.querySelector('.gp-filter-button')?.textContent.includes(${JSON.stringify(label)}))?.querySelector('.gp-filter-menu');
+      if (!menu) throw new Error('menyn saknas efter rensning');
+      const cb = [...menu.querySelectorAll('input[type="checkbox"]')].find(c => c.dataset.optionId === ${JSON.stringify(optionId)});
+      if (!cb) throw new Error('checkbox saknas för ' + ${JSON.stringify(optionId)});
+      cb.click();
+      return true;
+    })()`);
+    await wait(400);
+    return await evalStep(`räkna rader efter ${label}=${optionId}`, `document.querySelectorAll('.tree-row-item').length`);
+  };
+
+  const resetFilter = async (label) => {
+    await openFilter(label);
+    await evalStep(`återställ ${label}-filter`, `(() => {
+      const menu = [...document.querySelectorAll('#plan-filter-bar .gp-filter')].find(el => el.querySelector('.gp-filter-button')?.textContent.includes(${JSON.stringify(label)}))?.querySelector('.gp-filter-menu');
+      menu?.querySelector('[data-action="all"]')?.click();
+      return true;
+    })()`);
+    await wait(400);
+  };
+
+  const baselineItems = await evalStep('läs baseline', `document.querySelectorAll('.tree-row-item').length`);
+  const domOptions = await filterOptions('Domän');
+  const trbOptions = await filterOptions('Tribe');
+  log(`PLAN ORG FILTER baseline=${baselineItems} domäner=${domOptions.length} tribes=${trbOptions.length}`);
+
   let domChanged = false, trbChanged = false;
-  for (const d of orgInfo.domains) {
-    const n = await setFilter('Alla domäner', d);
-    if (n > orgInfo.baselineItems) throw new Error(`domän-filter ${d}: fler rader (${n}) än baseline (${orgInfo.baselineItems})`);
-    if (n < orgInfo.baselineItems) domChanged = true;
+  for (const d of domOptions) {
+    const n = await setFilter('Domän', d);
+    if (n > baselineItems) throw new Error(`domän-filter ${d}: fler rader (${n}) än baseline (${baselineItems})`);
+    if (n < baselineItems) domChanged = true;
+    await resetFilter('Domän');
   }
-  for (const t of orgInfo.tribes) {
-    const n = await setFilter('Alla tribes', t);
-    if (n > orgInfo.baselineItems) throw new Error(`tribe-filter ${t}: fler rader (${n}) än baseline (${orgInfo.baselineItems})`);
-    if (n < orgInfo.baselineItems) trbChanged = true;
+  for (const t of trbOptions) {
+    const n = await setFilter('Tribe', t);
+    if (n > baselineItems) throw new Error(`tribe-filter ${t}: fler rader (${n}) än baseline (${baselineItems})`);
+    if (n < baselineItems) trbChanged = true;
+    await resetFilter('Tribe');
   }
   if (!domChanged) throw new Error('ingen domän reducerade antalet synliga aktiviteter (förväntat minst en)');
   if (!trbChanged) throw new Error('ingen tribe reducerade antalet synliga aktiviteter (förväntat minst en)');
-  await setFilter('Alla domäner', 'ALL');
-  await setFilter('Alla tribes', 'ALL');
+  await resetFilter('Domän');
+  await resetFilter('Tribe');
   const restored = await evalStep('återställd räkning', `document.querySelectorAll('.tree-row-item').length`);
-  if (restored !== orgInfo.baselineItems) throw new Error(`återställning misslyckades: ${restored} != ${orgInfo.baselineItems}`);
-  log(`PLAN ORG FILTER OK: baseline ${orgInfo.baselineItems} rader — domän- och tribe-filter reducerar, ALL återställer`);
+  if (restored !== baselineItems) throw new Error(`återställning misslyckades: ${restored} != ${baselineItems}`);
+  log(`PLAN ORG FILTER OK: baseline ${baselineItems} rader — domän- och tribe-filter reducerar, alla återställer`);
 
   // --- TEST 5: Riktiga musklick (hit-test) i presentationsvyn ---
-  await evalStep('till Presentation (real click)', `(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Presentation'))?.click(); })()`);
+  await evalStep('till Presentation (real click)', `(() => { const tabs=[...document.querySelectorAll('.nav-tab-btn')]; tabs.find(t=>t.textContent.includes('Management'))?.click(); })()`);
+  await wait(600);
+  await evalStep('klicka Starta presentation (real click)', `(() => { document.querySelector('#mgmt-presentation')?.click(); })()`);
   await wait(800);
 
   const hit = (expr) => evalStep('hit-test', expr);
@@ -289,4 +411,8 @@ async function main() {
 
 main()
   .catch((e) => { console.error('CHECK FAILED:', e.message); process.exitCode = 1; })
-  .finally(() => { try { chrome.kill(); } catch {} });
+  .finally(() => {
+    try { chrome.kill(); } catch {}
+    for (const k of [vite]) { try { k?.kill(); } catch {} }
+    try { rmSync(profile, { recursive: true, force: true }); } catch {}
+  });

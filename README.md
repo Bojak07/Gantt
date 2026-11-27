@@ -2,7 +2,8 @@
 
 Verktyg som ersätter Excel för planering, uppföljning och presentation av projekt.
 Modern, clean design (inspiration: Monday.com) — få huvudvyer, konsekventa knappar och
-färger, låg komplexitet.
+färger, låg komplexitet. Vanilla JS + Vite + Firebase (Auth & Firestore), publicerad
+på GitHub Pages.
 
 **Fem huvudvyer:** Start · Portfölj · Plan · Resurser · Management
 (Plan stöder eget projekturval; Resurser och Management använder valt projekt.
@@ -21,87 +22,90 @@ Progress är ett eget %fält (0 % = ej startad, 100 % = klar).
 
 ## Starta systemet
 
-### Med Docker (rekommenderat — kräver Docker Desktop)
+### Lokal utveckling
 
-```bash
-docker compose up --build
-```
-
-| Tjänst     | Adress                          |
-|------------|---------------------------------|
-| UI (nginx) | http://localhost:8081 (se `.env`) |
-| API (Express + SQLite) | http://localhost:3001/api/health |
-
-- Konfiguration via `.env` (kopia av `.env.example`). `PORT` styr vilken
-  host-port API:et exponeras på (inuti containern lyssnar det alltid på 3001).
-  `FRONTEND_PORT` styr UI:ets host-port (standard 8080; satt till 8081 i
-  medföljande `.env` eftersom 8080 är upptaget av en annan tjänst på denna
-  maskin).
-- Databasen (SQLite, `server/db/gantt_platform.db`) hängs in som volume och
-  **persisterar mellan omstarter**. Den är auto-seedad vid första start.
-- Stoppa med `docker compose down`.
-
-### Utan Docker (utveckling)
-
-Kräver Node.js ≥ 22.13 (`node:sqlite` är inbyggt).
+Kräver Node.js ≥ 22.
 
 ```bash
 npm install
-npm run dev        # backend på :3001 + Vite på :5173 (proxy för /api)
+npm run dev
 ```
 
 UI: http://localhost:5173
 
+Produktionsbygge: `npm run build` (innehåller `dist/`), förhandsvisning: `npm run preview`.
+
+### Firebase-uppsättning (produktion)
+
+Appen använder **Firebase Authentication** (Email/password) och **Cloud Firestore**.
+Konfigurationen i `js/services/firebase.js` är den publika klientkonfigurationen för
+projektet och är säkert att committa.
+
+1. Skapa eller välj Firebase-projekt i [konsolen](https://console.firebase.google.com/).
+2. Aktivera **Email/password** under Authentication → Sign-in method.
+3. Publicera `firestore.rules` (Firestore → Rules) — rules är den enda skrivskyddsfilen
+   som kan pushas utan admin-privilegium. **Aldrig** committa privat nyckel.
+4. Ladda ner servicekonto-nyckeln (Project Settings → Service accounts → Generate new
+   private key) och spara den som `Rules/serviceAccount.json`. Mappen `Rules/` är
+   gitignorerad — nyckeln kan aldrig hamna i git.
+5. Seeda demo-datan: `npm run seed` (idempotent — skapas endast om tomt/saknas).
+
+### Deploy (GitHub Pages)
+
+`.github/workflows/deploy-pages.yml` byggs och publicerar `dist/` på varje push till
+`Bojak07Gantt`/`main` (publicerat repo). Appen körs under basen `/Gantt/` (se
+`vite.config.js`). Inga hemligheter krävs i workflowen.
+
 ### Inloggning och roller
 
-Appen är förseedad med demoanvändare. Klicka på **Konto** i sidhuvudet för att
-logga ut. Admin kan hantera konton, ändra roller och tilldela projektåtkomst.
-Projektägare behåller åtkomst; övriga projektroller ser bara projekt där de är
-medlemmar. VD/Ledning ser hela portföljen.
+Appen är förseedad med demoanvändare. Klicka på **Konto** i sidhuvudet för att logga
+ut. Admin hanterar konton, roller och projektmedlemskap. Projektägare behåller
+åtkomst; övriga projektroller ser bara projekt där de är medlemmar. VD/Ledning ser
+hela portföljen.
 
-| Roll | Användarnamn | Lösenord | Nuvarande åtkomst |
+| Roll | E-post | Lösenord | Nuvarande åtkomst |
 |---|---|---|---|
-| Admin | `admin` | `admin123` | Konton, roller och projektmedlemskap; inte automatiskt projektens ekonomi |
-| VD / Ledning | `vd1` | `vd123` | Hela portföljen, ledningsöversikt och budgetsammanfattning |
-| Säljchef | `saljchef` | `saljchef123` | Tilldelade projekt; sälj-pipeline är inte implementerad |
-| Säljare | `saljare` | `saljare123` | Tilldelade projekt, utan ekonomidetaljer |
-| Projektledare | `pl1` | `pl123` | Ägda/tilldelade projekt, plan, risker och beslut |
-| Utförare | `utforare` | `utforare123` | Tilldelade projekt och plan i läsläge; uppgiftsrapportering återstår |
-| CFO / Ekonomi | `cfo` | `cfo123` | Ekonomidetaljer i tilldelade projekt, läsläge |
-| Operations Manager | `chef` | `chef123` | Ägda/tilldelade projekt, plan, resurser och management |
-| PMO | `pmo` | `pmo123` | Tilldelade projekt, resurser och management |
+| Admin | `admin@demo.local` | `admin123` | Konton, roller och projektmedlemskap; inte automatiskt projektens ekonomi |
+| VD / Ledning | `vd@demo.local` | `vd1234` | Hela portföljen, ledningsöversikt och budgetsammanfattning |
+| Operations Manager | `chef@demo.local` | `chef123` | Ägda/tilldelade projekt, plan, resurser och management |
+| Säljchef | `saljchef@demo.local` | `saljchef123` | Tilldelade projekt; sälj-pipeline är inte implementerad |
+| Projektledare | `projektledare@demo.local` | `pl1234` | Ägda/tilldelade projekt, plan, risker och beslut |
+| Utförare | `utforare@demo.local` | `utforare123` | Tilldelade projekt och plan i läsläge; uppgiftsrapportering återstår |
+| CFO / Ekonomi | `cfo@demo.local` | `cfo123` | Ekonomidetaljer i tilldelade projekt, läsläge |
+| Säljare | `saljare@demo.local` | `saljare123` | Tilldelade projekt, utan ekonomidetaljer |
+| PMO | `pmo@demo.local` | `pmo123` | Tilldelade projekt, resurser och management |
 
-Rollerna kontrolleras i API:t på varje endpoint, och projektåtkomst kontrolleras
-separat från rollen. Resurser och ändringshistorik begränsas till projektens
-tilldelningsomfattning; bara Admin och VD har organisationsövergripande resursvy.
-CFO ser ekonomiska detaljer för sina projekt; VD ser projektsammanfattning men
-inte aktivitetsbudgetar. Ekonomisk redigering,
-sälj-pipeline, utförarflöde och full PMO-governance är ännu inte implementerade.
+Rollerna kontrolleras i appen vid varje åtgärd (Firestore-ruleseten är den skarpa
+grinden: klient-side filtrering är bara UX). Projektåtkomst kontrolleras separat från
+rollen. Resurser och ändringshistorik begränsas till projektens tilldelningsomfattning;
+bara Admin och VD har organisationsövergripande resursvy. CFO ser ekonomiska detaljer
+för sina projekt; VD ser projektsammanfattning men inte aktivitetsbudgetar. Ekonomisk
+redigering, sälj-pipeline, utförarflöde och full PMO-governance är ännu inte
+implementerade.
 
-**Extern gäst** är ingen inloggningsroll — extern åtkomst sker via en
-tokeniserad, skrivskyddad länk till ett projekt. Länkarna saknar ännu
+**Extern gäst** är ingen inloggningsroll — extern åtkomst sker via en tokeniserad,
+skrivskyddad länk till ett projekt (`#/share/<token>`). Länkarna saknar ännu
 utgångsdatum; de kan återkallas från Management.
 
-Sessioner sparas med hashad token i databasen och en HttpOnly/SameSite-cookie.
-Lösenord lagras med salt och scrypt. Vid HTTPS: sätt `COOKIE_SECURE=true`.
-Demoåterställning raderar inte konton eller filterval.
+Demo-återställning raderar inte konton eller filterval.
 
 ### Valuta och belopp
 
-Basvalutan är **USD** — alla belopp i databasen lagras och matas in i USD
-(formulärens etikett är "Budget (USD)"). I **Management**-vyn väljer du valuta
-(USD, SEK eller EUR) med valutaväljaren i headern; valet sparas per användare
-och gäller alla belopp i appen: portfölj, plan, management, presentation och
-PDF-export. Delade read-only-länkar visar alltid USD.
+Basvalutan är **USD** — alla belopp lagras och matas in i USD (formulärets etikett är
+"Budget (USD)"). I **Management**-vyn väljer du valuta (USD, SEK eller EUR) med
+valutaväljaren i headern; valet sparas per användare och gäller alla belopp i appen:
+portfölj, plan, management, presentation och PDF-export. Delade read-only-länkar visar
+alltid USD.
 
-Omräkningen använder en **fast växelkurs** som sätts i `.env`:
+Omräkningen använder en **fast växelkurs** som sätts i `.env` (se `.env.example`):
 
 ```env
-FX_USD_SEK=10.50   # 1 USD = 10,50 SEK
-FX_USD_EUR=0.88    # 1 USD = 0,88 EUR
+VITE_FX_USD_SEK=10.50
+VITE_FX_USD_EUR=0.88
 ```
 
-Ändra värdena och starta om backend (`docker compose up -d --build backend`).
+Om en variabel saknas används default-värdena 10.5 (SEK) respektive 0.88 (EUR).
+Ändra värdena i `.env` och starta om dev-servern (`npm run dev`).
 Presentationen visar belopp i kompakt format: `1 050 000` → `1,1 mkr`,
 `1 000 000` → `1 mkr`, `1 500` → `1,5 tkr` (SEK använder mkr/tkr, USD m$/t$,
 EUR m€/t€). Alla övriga belopp använder tusentalsavgränsare, t.ex. `15 750 SEK`.
@@ -147,8 +151,9 @@ klockslag i UTC; en tidsatt milstolpe är en tidpunkt, enligt
 
 ### Återställa demo-data
 
-Knappen **"Återställ demo"** i appens header (eller `POST /api/demo/reset`)
-återseedar hela exempeldataset.
+Knappen **"Återställ demo"** i appens header (endast Admin, VD och Operations Manager)
+rensar data-collections och seedar hela exempeldataset igen — körs klient-side mot
+Firestore. Auth-konton och filterval behålls.
 
 ---
 
@@ -165,7 +170,7 @@ Team → Resurs), risker, problem och beslutslogg.
    "senast uppdaterad". Sök i fältet, filtrera på status eller fas.
    Klicka **"Nytt projekt"**, fyll i minimalt fältuppsättning, spara —
    projektet syns i listan. Klicka på ett projektkort → öppnar projektet.
-2. **Plan/Gantt (1:30)** — Vägla mellan **Gantt** och **Tabell** i verktygsraden.
+2. **Plan/Gantt (1:30)** — Växla mellan **Gantt** och **Tabell** i verktygsraden.
    Tabellen visar start, slut, progress %, ansvarig/team, budget, status och
    beroenden. Byt zoom: **1M / 3M / 6M / 12M / År** (även mushjulet).
    Filter: status (R/G/Y), team, nivå (projekt/fas/aktivitet).
@@ -191,9 +196,9 @@ Team → Resurs), risker, problem och beslutslogg.
    med knapparna eller piltangenterna. Hela skärmen via **Helskärm**.
    **"Exportera PDF"** öppnar skrivdialogen → välj "Spara som PDF".
 7. **Extern delning + kalender (6:00)** — I Management (med projekt valt):
-   **"Dela projekt"** → kopiera länken → öppna i ett nytt fönster. Vyxn är
-   helt **read-only** (inga ändringar via delnings-API:t). I Plan:
-   kalanderknappen laddar ner en **.ics-fil** med alla milstolpar — importera
+   **"Dela projekt"** → kopiera länken → öppna i ett nytt fönster. Vyn är
+   helt **read-only** (inga ändringar via delnings-sidan). I Plan:
+   kalenderknappen laddar ner en **.ics-fil** med alla milstolpar — importera
    den i Outlook/Google Calendar.
 
 ---
@@ -206,85 +211,54 @@ Team → Resurs), risker, problem och beslutslogg.
 - PDF-export sker via webbläsarens skrivdialog ("Spara som PDF"), inte som
   servergenererad fil.
 - Share-länkar är read-only och tokeniserade; återkallande av en token
-  finns i API:t (`DELETE /api/projects/:id/share`) men inte i UI:t.
+  finns i appen (Management) men inte i webb-URL:en.
 - Inbyggda konton och roller; ingen SSO eller självbetjänad lösenordsåterställning.
 - Jira-integration (Jira-nycklar på aktiviteter) är valfri och ej
   inkluderad i denna leverans.
 
 ---
 
-## API
+## Arkitektur
 
-Basis: `http://localhost:3001/api` (via UI:ets proxy `/api`).
-Statusvärden: `GREEN` / `YELLOW` / `RED`.
-Privata API-anrop kräver sessionscookie. Alla muterande anrop kräver
-`X-Requested-With: ProjectPlanningHub`; klienten sätter den automatiskt.
-Läsare får bara ändra sina egna filterinställningar. Datumfält på aktiviteter
-accepterar `YYYY-MM-DD` eller ISO datetime med `Z`/UTC-offset och valideras före sparande.
+En statisk SPA (Vite) som körs i webbläsaren, med Firebase Auth och Cloud Firestore
+för autentisering och data. Inga egna egna backend-servrar — allt sker klient-side;
+Firestore-rules är den skarpa skrivskyddet.
 
-| Metod | Endpoint | Beskrivning |
-|-------|----------|-------------|
-| GET | `/api/health` | Hälsokoll |
-| GET | `/api/auth/session` | Aktuell användare och om första administratören måste skapas |
-| POST | `/api/auth/setup` | Skapa första administratören, endast när konton saknas |
-| POST | `/api/auth/login` / `/api/auth/logout` | Inloggning / ogiltigförklara session |
-| GET / POST | `/api/auth/users` | Lista/skapa konton, endast administratör |
-| GET / PUT | `/api/auth/preferences` | Egna sparade vyinställningar |
-| PATCH | `/api/projects/work-items/:id/schedule` | Spara datum, kräver `start_date`, `end_date`, `expected_start`, `expected_end`; returnerar objekt + `conflicts` |
-| GET | `/api/projects` | Alla projekt + `status`, `phase`, `nextMilestone`, `totalBudget`, `updated_at`, `progress`; work items med `budget` |
-| POST | `/api/projects/projects` | Skapa projekt |
-| PUT | `/api/projects/projects/:id` | Uppdatera projekt (uppdaterar `updated_at`) |
-| DELETE | `/api/projects/projects/:id` | Ta bort projekt |
-| GET | `/api/projects/:id` | Detaljvy för ett projekt |
-| POST / PUT / DELETE | `/api/projects/phases` (+`/:id`) | Faser |
-| POST / PUT / DELETE | `/api/projects/work-items` (+`/:id`) | Aktiviteter (accepterar `budget`) |
-| GET | `/api/hierarchy` | Resurshierarkin Domain → Tribe → Team → Resurs |
-| POST / PUT / DELETE | `/api/hierarchy/domains\|tribes\|teams\|people` (+`/:id`) | Hierarki-admin |
-| GET | `/api/capacity/matrix` | Behov per team/tribe/domain över tid |
-| GET / POST | `/api/assignments` | Tilldelningar person/team → aktivitet |
-| GET / POST | `/api/dependencies` (+DELETE `/:id`) | Beroenden (FS-länk aktivitet→aktivitet) |
-| GET | `/api/history` | Ändringshistorik |
-| GET | `/api/decisions?project_id=` | Beslutslogg (valfritt project-filter) |
-| POST / PUT / DELETE | `/api/decisions` (+`/:id`) | Beslut |
-| GET / POST | `/api/projects/:id/risks` | Risker (likelihood/impact HIGH/MEDIUM/LOW, OPEN/CLOSED) |
-| PUT / DELETE | `/api/risks/:id` | Risk |
-| GET / POST | `/api/projects/:id/issues` | Problem (severity, resolved_at vid CLOSE) |
-| PUT / DELETE | `/api/issues/:id` | Problem |
-| POST | `/api/projects/:id/share` | Skapa tokeniserad share-länk → `{token, url:'/share/'+token}` |
-| GET | `/api/share/:token` | Read-only bundle: `project, phases, workItems, dependencies, hierarchy, risks, issues, decisions`. **Inga mutationer.** |
-| DELETE | `/api/projects/:id/share` | Återkalla share-token |
-| GET | `/api/projects/:id/milestones.ics` | Giltig ICS (VEVENT per milstolpe, CRLF) |
-| POST | `/api/demo/reset` | Återseeda demo-data |
+Hash-routing (`#/share/<token>`) så att en extern länk fungerar på GitHub Pages utan
+serverside SPA-fallback — allt annat ligger på SPA-roten `#/`.
 
-Share-vyn renderas av samma React-app på rutorna `/share/:token`
-(SPA-fallback i nginx; Vite-dev-servern gör samma sak i utveckling).
+```
+index.html      App-skal (Vite-inmatning)
+js/             Vanilla JS-app (ES-moduler): entrypoint, vyer, komponenter,
+                services (auth/api/firestore), state, utils, data
+css/            Alla stilar (en fil per vy/komponent)
+Rules/          Sekreter — serviceAccount.json (gitignorerad)
+public/         favicon.svg (undantag från fil-strukturen)
+README.md       Denna fil — finns utanför mapparna
+AGENTS.md       Projektregler för agenter — utanför mapparna
+tests/          node:test-testsviter (demo-seed + ICS-export)
+scripts/        Seed- och browser-check-skript
+explainer/      Delad dokumentation, utanför mapparna
+```
+
+**Demo-kontonas e-post** används som identifierare (se tabellen ovan); bara **Admin**
+kan hantera konton.
 
 ---
 
 ## Tester & verifiering
 
 ```bash
-npm test                 # 44 tester, separat tillfällig databas och isolerade API-portar
-node scripts/smoke.mjs   # Live-smoke: startar servern, kollar nyckel-API:t
-npm run build            # Vite-produktionsbygge
+npm test                 # 14 tester: demo-seed + ICS-export (node --test)
+node scripts/seed-firebase.mjs   # idempotent seed (idempotent, körs mot Firebase)
+node scripts/browser-check.mjs   # VD-login, presentation/filter/klick (CDP)
+node scripts/check-resources.mjs # admin, resurser-vy
+node scripts/check-share.mjs     # chef delar projekt (bevis på att inget budget leaker)
+npm run build            # produktions-bygge (dist/)
 ```
 
-Tester och smoke-test arbetar i `.test-data/` och återställer inte användarens databas.
-Gantt-vyn är även manuellt verifierad i webbläsaren med 50 aktiviteter:
-checkboxar (alla/inga/två projekt), sparade filter efter omladdning, dragning,
-kantdragning, milstolpar, läsläge samt scrollning med synkade 30 px-rader.
-Det äldre `scripts/browser-check.mjs` använder den tidigare layoutens selektorer
-och är inte verifieringsskript för den nya vyn.
+Browser-checks kräver att dev-servern körs (scripts spawnar den själv om ingen URL
+skickas) och att Chrome finns tillgänglig för CDP. Se `AGENTS.md` för struktur- och
+nyckelpitfalls.
 
-## Struktur
 
-```
-server/            Express API (routes/), SQLite (db/), beräkningar (services/)
-src/               React-app: components/ (portfolio, plan, resources,
-                   management, presentation, share), services/api.js, styles/
-tests/             node:test-suite (API + beräkningar)
-scripts/smoke.mjs  Live-smoke-test
-Dockerfile         Backend (node:24-alpine)
-Dockerfile.frontend  Vite-build → nginx (SPA-fallback + /api-proxy)
-docker-compose.yml   backend :3001 + frontend :8080
-```

@@ -1,0 +1,154 @@
+rules_version = '2';
+
+// ZupaViz Firestore security rules.
+//
+// Security model:
+//  - Data collections are readable by any signed-in user. Fine-grained
+//    per-project visibility and financial-detail masking (budgets) happen
+//    CLIENT-SIDE — Firestore rules cannot strip fields from a document.
+//    Treat rules as the auth/role enforcement layer, not as a field-level
+//    data-masking layer.
+//  - Writes are gated by role (mirroring the app's ROLE_CAPABILITIES).
+//  - The users collection is strict: self-read, admin (and the demo-reset
+//    roles, needed to enumerate users for reseeding) can list; self-edits
+//    may only touch the preferences field; deletes are admin-only.
+//  - shareTokens/{token} is the ONE public read: the shared view links are
+//    open to anyone holding the token, and the document carries a frozen
+//    budget-stripped bundle. Listing shareTokens is restricted to
+//    management.view roles (used when loading the change history).
+//  - The service-account key for the node seed script lives in Rules/
+//    (gitignored) — never in this file or the repo.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function role() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    function isAdmin()            { return signedIn() && role() == 'ADMIN'; }
+    function isVd()               { return signedIn() && role() == 'VD'; }
+    function isOpsManager()       { return signedIn() && role() == 'OPERATIONS_MANAGER'; }
+    function isProjectLeader()    { return signedIn() && role() == 'PROJEKTLEDARE'; }
+    function isCfo()              { return signedIn() && role() == 'CFO'; }
+    function isPmo()              { return signedIn() && role() == 'PMO'; }
+
+    function isCapacityViewer()   { return isAdmin() || isVd() || isOpsManager() || isPmo(); }
+    function isManagementViewer() { return isVd() || isProjectLeader() || isOpsManager() || isPmo(); }
+    function isShareManager()     { return isProjectLeader() || isOpsManager(); }
+
+    function preferencesOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['preferences']);
+    }
+
+    // ---------- meta/setup — the first-run marker ----------
+    match /meta/setup {
+      allow read: if true;  // login gate reads this before sign-in; content is just a flag
+      allow create: if signedIn() && !exists(/databases/$(database)/documents/meta/setup);
+      allow update, delete: if false;
+    }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      allow get, list: if signedIn() && (
+        request.auth.uid == userId    // self
+        || isAdmin()                  // admin account management
+        || isVd()                     // demo-reset reseed resolves roles → uids
+        || isOpsManager()             // demo-reset reseed resolves roles → uids
+      );
+      allow create: if signedIn() && request.auth.uid == userId;  // self-creation only
+      allow update: if (signedIn() && request.auth.uid == userId && preferencesOnly())
+                    || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // ---------- organization structure ----------
+    match /domains/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+    match /tribes/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+    match /teams/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+    match /people/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------- projects ----------
+    // Readable by any signed-in user; per-project visibility and budgets are
+    // masked client-side (rules cannot hide fields).
+    match /projects/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isOpsManager();
+    }
+
+    match /phases/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isOpsManager() || isProjectLeader();
+    }
+
+    match /workItems/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isOpsManager() || isProjectLeader();
+    }
+
+    match /assignments/{id} {
+      allow read: if signedIn();
+      allow create, delete: if isOpsManager();
+    }
+
+    match /dependencies/{id} {
+      allow read: if signedIn();
+      allow create, delete: if isOpsManager() || isProjectLeader();
+    }
+
+    match /capacityRecords/{id} {
+      allow read: if isCapacityViewer();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /decisions/{id} {
+      allow read: if isManagementViewer();
+      allow create, update, delete: if isProjectLeader();
+    }
+
+    match /risks/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isProjectLeader();
+    }
+
+    match /issues/{id} {
+      allow read: if signedIn();
+      allow create, update, delete: if isProjectLeader();
+    }
+
+    // ---------- change history (audit trail) ----------
+    match /change_history/{id} {
+      allow read: if isManagementViewer();
+      allow create: if signedIn();
+      allow update, delete: if false;
+    }
+
+    // ---------- share links ----------
+    // The single public read: the frozen, budget-stripped bundle is stored
+    // in the document and is meant to be read by anyone holding the token.
+    match /shareTokens/{token} {
+      allow get: if true;
+      allow list: if isManagementViewer();  // history view resolves project ids
+      allow create: if isShareManager();
+      allow update, delete: if false;
+    }
+
+    // ---------- everything else is denied ----------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

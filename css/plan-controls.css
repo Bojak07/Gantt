@@ -1,0 +1,346 @@
+.gp-filter {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.gp-filter-button > span {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.gp-filter-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  z-index: 80;
+  display: grid;
+  gap: 8px;
+  width: min(280px, 85vw);
+  padding: 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-elevated);
+  font-size: 13px;
+}
+
+.gp-filter-right .gp-filter-menu {
+  left: auto;
+  right: 0;
+}
+
+.gp-filter-actions {
+  display: flex;
+  justify-content: space-between;
+}
+
+.gp-filter-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(260px, 32vh);
+}
+
+.gp-filter-options label,
+.gp-time-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.gp-filter-options label {
+  padding: 5px 4px;
+  border-radius: var(--radius-sm);
+}
+
+.gp-filter-options label:hover {
+  background: var(--bg-surface-hover);
+}
+
+.gp-filter-options input,
+.gp-time-toggle input {
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.gp-filter-menu small,
+.gp-time-toggle small {
+  color: var(--text-muted);
+}
+
+.gp-time-toggle {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.gp-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gp-dot.green { background: var(--status-green); }
+.gp-dot.yellow { background: var(--status-yellow); }
+.gp-dot.red { background: var(--status-red); }
+
+.gantt-interactive {
+  position: relative;
+}
+
+.gantt-interactive .gantt-toolbar,
+.gantt-interactive .filter-bar {
+  position: relative;
+  z-index: 31;
+}
+
+.gantt-interactive .gantt-toolbar:focus-within {
+  z-index: 32;
+}
+
+.gantt-interactive .tree-body {
+  scrollbar-width: none;
+}
+
+.gantt-interactive .gantt-timeline-hourly {
+  overflow-x: auto;
+}
+
+.gantt-tree-panel[data-timeline-overflow="true"] .tree-body {
+  padding-bottom: 8px;
+}
+
+.gantt-tree-panel:not([data-columns~="dates"]) :is(.tree-header-col-dates, .tree-meta-dates),
+.gantt-tree-panel:not([data-columns~="owner"]) :is(.tree-header-col-assignee, .tree-meta-assignee) {
+  display: none;
+}
+
+.gantt-interactive .schedule-editable {
+  cursor: pointer;
+}
+
+.gantt-interactive [data-item-id] {
+  user-select: none;
+}
+
+.gantt-interactive .schedule-readonly {
+  cursor: default;
+}
+
+.gantt-interactive .schedule-dragging {
+  cursor: ew-resize;
+  outline: 2px solid var(--primary);
+}
+
+.schedule-handle {
+  position: absolute;
+  inset-block: 0;
+  width: min(9px, 30%);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.schedule-handle-start { left: 0; }
+.schedule-handle-end { right: 0; }
+
+.schedule-editable:is(:hover, :focus-visible) .schedule-handle::after,
+.schedule-dragging .schedule-handle::after {
+  content: '';
+  position: absolute;
+  inset: 4px auto 4px 40%;
+  width: 2px;
+  background: var(--text-inverse);
+}
+
+.gantt-interactive .schedule-conflict {
+  outline: 2px dashed var(--status-yellow);
+}
+
+.gantt-interactive .dependency-line.dependency-conflict {
+  stroke: var(--status-yellow);
+  stroke-width: 2;
+}
+
+.gantt-notice {
+  flex-shrink: 0;
+  max-height: 100px;
+  overflow: auto;
+  padding: 5px 12px;
+  background: var(--status-yellow-bg);
+  font-size: 12px;
+}
+
+.gantt-notice summary { cursor: pointer; }
+.gantt-notice ul { padding-left: 20px; }
+
+.schedule-preview {
+  display: none;
+  position: absolute;
+  z-index: 40;
+  inset: auto auto 36px 50%;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-elevated);
+  pointer-events: none;
+  font-size: 12px;
+}
+
+.schedule-preview small {
+  display: block;
+  color: var(--text-muted);
+}
+
+.schedule-item-details {
+  max-width: min(360px, calc(100% - 24px));
+  overflow-wrap: anywhere;
+}
+
+.schedule-item-details strong {
+  display: block;
+  margin-bottom: 3px;
+}
+
+.schedule-item-details small {
+  margin-top: 3px;
+}
+
+.schedule-preview-error {
+  color: var(--status-red);
+  border-color: var(--status-red);
+}
+
+.gantt-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 12px;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 11px;
+  flex-shrink: 0;
+}
+
+.account-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg-primary);
+}
+
+.login-background {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.72;
+}
+
+.account-card {
+  position: relative;
+  z-index: 1;
+  width: min(440px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.login-background-picker {
+  position: absolute;
+  bottom: 24px;
+  right: 24px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.login-background-picker > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.login-background-picker select {
+  min-width: 150px;
+  background-color: var(--bg-secondary);
+}
+
+.login-background-picker small {
+  min-height: 14px;
+  color: var(--text-secondary);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.account-form,
+.account-form label {
+  display: grid;
+  gap: 5px;
+}
+
+.account-form {
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.account-intro,
+.account-users small {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.account-error { color: var(--status-red); }
+
+.account-users {
+  list-style: none;
+  margin: 16px 0;
+}
+
+.account-users li {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(150px, 1fr) minmax(200px, 1.4fr);
+  align-items: start;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.account-users small { display: block; }
+
+.account-users label {
+  display: grid;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.account-project-select { min-height: 84px; }
+
+.account-scope-hint { color: var(--text-muted); font-size: 12px; }
+
+.account-switch-role { margin-top: 18px; }
+
+.account-switch-role h3 { margin: 0 0 4px; font-size: 14px; }
+
+.account-switch-hint { margin: 0 0 10px; color: var(--text-muted); font-size: 12px; }
+
+.switch-role-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.switch-role-buttons .btn { flex: 1 1 auto; }
+
+@media (max-width: 760px) {
+  .account-users li { grid-template-columns: 1fr; }
+}
