@@ -637,8 +637,8 @@ function kpiCardsHtml(args) {
           <i class="fa-solid fa-scale-balanced"></i>
         </div>
         <div class="kpi-value">
-          ${ms.totalDemandHours.toLocaleString('sv-SE')} h{' '}
-          <span class="kpi-value-sep">av</span>{' '}
+          ${ms.totalDemandHours.toLocaleString('sv-SE')} h
+          <span class="kpi-value-sep">av</span>
           ${ms.totalCapacityHours.toLocaleString('sv-SE')} h
         </div>
         <div class="kpi-subtitle">Behov av kapacitet under ${esc(periodLabel)}</div>
