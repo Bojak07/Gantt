@@ -24,7 +24,7 @@ Progress är ett eget %fält (0 % = ej startad, 100 % = klar).
 
 ### Lokal utveckling
 
-Kräver Node.js ≥ 22.
+Kräver Node.js ≥ 24.12 (firebase-paketen kräver den versionen).
 
 ```bash
 npm install
