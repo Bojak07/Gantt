@@ -248,7 +248,8 @@
 .account-card {
   position: relative;
   z-index: 1;
-  width: min(440px, 100%);
+  width: min(680px, 100%);
+  max-width: 680px;
   max-height: 90vh;
   overflow: auto;
 }
@@ -311,12 +312,23 @@
 
 .account-users li {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(150px, 1fr) minmax(200px, 1.4fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(130px, 1fr) minmax(150px, 1.4fr);
   align-items: start;
   gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--border-color);
 }
+
+.account-users li > * { min-width: 0; }
+
+.account-user-identity {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.account-users select { width: 100%; min-width: 0; }
+
+.account-project-select { min-height: 84px; }
 
 .account-users small { display: block; }
 
@@ -326,8 +338,6 @@
   color: var(--text-muted);
   font-size: 11px;
 }
-
-.account-project-select { min-height: 84px; }
 
 .account-scope-hint { color: var(--text-muted); font-size: 12px; }
 
