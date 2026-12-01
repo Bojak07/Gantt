@@ -8,9 +8,7 @@ import '../css/presentation.css';
 import '../css/management.css';
 import '../css/portfolio.css';
 import '../css/share.css';
-import '../css/Beams.css';
 import '../css/GhostFibers.css';
-import '../css/Lightfall.css';
 
 import {
   getState, subscribe, loadSession, refreshAll, setCurrentView

@@ -1,9 +1,7 @@
 React Bits background components
 ================================
 
-The following background components are based on React Bits by David Haz:
-- src/components/dashboard/Lightfall.jsx
-- src/components/dashboard/Beams.jsx
+The following background component is based on React Bits by David Haz:
 - src/components/dashboard/GhostFibers.jsx
 
 Source: https://github.com/DavidHDev/react-bits/tree/e8e0277a4e80540b38eb9e975dbd4c2b413905e5
