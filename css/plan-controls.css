@@ -254,38 +254,6 @@
   overflow: auto;
 }
 
-.login-background-picker {
-  position: absolute;
-  bottom: 24px;
-  right: 24px;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 5px;
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.login-background-picker > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.login-background-picker select {
-  min-width: 150px;
-  background-color: var(--bg-secondary);
-}
-
-.login-background-picker small {
-  min-height: 14px;
-  color: var(--text-secondary);
-  font-size: 10px;
-  font-weight: 500;
-}
-
 .account-form,
 .account-form label {
   display: grid;
