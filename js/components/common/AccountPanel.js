@@ -39,6 +39,7 @@ export function renderAccountPanel(container, close) {
   } catch { /* ignore */ }
   let users = [];
   let projectOptions = [];
+  let usersLoaded = false;
   let savingUserId = null;
   let error = '';
   let busy = false;
@@ -60,23 +61,43 @@ export function renderAccountPanel(container, close) {
 
   function usersHtml() {
     if (!managing || !canManageAccounts) return '';
+    if (!usersLoaded) {
+      return `
+      <h3>Konton och åtkomst</h3>
+      <p class="account-intro">Laddar konton…</p>
+      <h3>Nytt konto</h3>`;
+    }
     return `
       <h3>Konton och åtkomst</h3>
-      <ul class="account-users">${users.map((account) => `
+      <ul class="account-users">${users.map((account) => {
+        const owned = projectOptions.filter((project) => project.owner_account_id === account.id);
+        const ownedIds = new Set(owned.map((project) => project.id));
+        return `
         <li>
-          <span class="account-user-identity">${esc(account.name)}<small>${esc(account.email || account.username)}</small></span>
+          <span class="account-user-identity">${esc(account.name)}<small>${esc(account.email || account.username)}</small>${owned.length ? `<small class="account-owner-badge"><i class="fa-solid fa-crown" aria-hidden="true"></i> Ägare: ${esc(owned.map((project) => project.name).join(', '))}</small>` : ''}</span>
           <label>Roll
             <select class="form-select" data-user-role="${account.id}" ${account.id === s.user.id || savingUserId === account.id ? 'disabled' : ''}>
               ${ROLE_IDS.map((id) => `<option value="${id}" ${account.role === id ? 'selected' : ''}>${ROLE_NAMES[id]}</option>`).join('')}
             </select>
           </label>
-          <label>Projektåtkomst
-            <select class="form-select account-project-select" data-user-projects="${account.id}" multiple aria-label="Projektåtkomst för ${esc(account.name)}" ${savingUserId === account.id ? 'disabled' : ''}>
-              ${projectOptions.map((project) => `<option value="${project.id}" ${(account.projectIds || []).includes(project.id) ? 'selected' : ''}>${esc(project.name)}</option>`).join('')}
-            </select>
-          </label>
-        </li>`).join('')}</ul>
-      <p class="account-scope-hint">Projektägare behåller sin åtkomst. Övrig projektåtkomst följer de valda medlemskapen.</p>
+          <div class="account-project-field">
+            <span class="account-project-field-label">Projektåtkomst</span>
+            ${account.role === 'VD'
+              ? `<p class="account-project-auto"><i class="fa-solid fa-eye" aria-hidden="true"></i>Ser alla projekt automatiskt — VD / Ledning ser hela portföljen och kan inte avgränsas här.</p>`
+              : `<div class="account-project-list" data-user-projects="${account.id}" role="group" aria-label="Projektåtkomst för ${esc(account.name)}">
+              ${projectOptions.map((project) => {
+                const owned = ownedIds.has(project.id);
+                return `<label class="account-project-option${owned ? ' is-owned' : ''}">
+                  <input type="checkbox" data-project-id="${project.id}" ${owned || (account.projectIds || []).includes(project.id) ? 'checked' : ''} ${owned || savingUserId === account.id ? 'disabled' : ''} />
+                  <span class="account-project-option-name">${esc(project.name)}</span>
+                  ${owned ? '<small class="account-owner-tag">Ägare</small>' : ''}
+                </label>`;
+              }).join('')}
+            </div>`}
+          </div>
+        </li>`;
+      }).join('')}</ul>
+      <p class="account-scope-hint">Ägda projekt (markerade <strong>Ägare</strong>) är låsta — användaren behåller åtkomsten automatiskt. VD / Ledning ser alltid alla projekt och kan inte avgränsas. Andra projekt följer de valda medlemskapen.</p>
       <h3>Nytt konto</h3>`;
   }
 
@@ -108,7 +129,7 @@ export function renderAccountPanel(container, close) {
             ${managing ? `<p>Inloggad som ${esc(s.user.name)} · ${ROLE_NAMES[s.user.role] || ''}</p>
               <button class="btn btn-secondary" id="account-logout">Logga ut</button>
               ${switchRoleHtml()}` : ''}
-            ${(!managing || canManageAccounts) ? `<div>${usersHtml()}</div>${formHtml()}` : ''}
+            ${(!managing || canManageAccounts) ? `<div id="account-users-slot">${usersHtml()}</div>${formHtml()}` : ''}
           </div>
         </section>
       </div>`;
@@ -121,6 +142,51 @@ export function renderAccountPanel(container, close) {
 
   function refresh() {
     buildAndMount();
+  }
+
+  function mountUsers() {
+    const slot = container.querySelector('#account-users-slot');
+    if (!slot || disposed) return;
+    slot.innerHTML = usersHtml();
+    wireUsers(slot);
+  }
+
+  function wireUsers(scope) {
+    scope.querySelectorAll('[data-user-role]').forEach((sel) => {
+      sel.addEventListener('change', async (e) => {
+        const userId = sel.dataset.userRole;
+        savingUserId = userId; error = ''; refresh();
+        try {
+          await api.updateUserRole(userId, e.target.value);
+          users = users.map((account) => account.id === userId ? { ...account, role: e.target.value } : account);
+        } catch (err) {
+          error = err.message;
+        } finally {
+          savingUserId = null; refresh();
+        }
+      });
+    });
+
+    scope.querySelectorAll('[data-user-projects]').forEach((sel) => {
+      sel.addEventListener('change', async () => {
+        const userId = sel.dataset.userProjects;
+        // Owner-projects are granted by the visibility rule regardless of
+        // membership, so only membership-based ids are persisted.
+        const ownedIds = new Set(projectOptions.filter((p) => p.owner_account_id === userId).map((p) => p.id));
+        const projectIds = Array.from(sel.querySelectorAll('input[data-project-id]'))
+          .filter((input) => input.checked && !ownedIds.has(input.dataset.projectId))
+          .map((input) => input.dataset.projectId);
+        savingUserId = userId; error = ''; refresh();
+        try {
+          await api.setUserProjects(userId, projectIds);
+          users = users.map((account) => account.id === userId ? { ...account, projectIds } : account);
+        } catch (err) {
+          error = err.message;
+        } finally {
+          savingUserId = null; refresh();
+        }
+      });
+    });
   }
 
   function wireEvents() {
@@ -194,42 +260,19 @@ export function renderAccountPanel(container, close) {
       window.location.reload();
     });
 
-    container.querySelectorAll('[data-user-role]').forEach((sel) => {
-      sel.addEventListener('change', async (e) => {
-        const userId = sel.dataset.userRole;
-        savingUserId = userId; error = ''; refresh();
-        try {
-          await api.updateUserRole(userId, e.target.value);
-          users = users.map((account) => account.id === userId ? { ...account, role: e.target.value } : account);
-        } catch (err) {
-          error = err.message;
-        } finally {
-          savingUserId = null; refresh();
-        }
-      });
-    });
-
-    container.querySelectorAll('[data-user-projects]').forEach((sel) => {
-      sel.addEventListener('change', async (e) => {
-        const userId = sel.dataset.userProjects;
-        const projectIds = Array.from(sel.options).filter((o) => o.selected).map((o) => o.value);
-        savingUserId = userId; error = ''; refresh();
-        try {
-          await api.setUserProjects(userId, projectIds);
-          users = users.map((account) => account.id === userId ? { ...account, projectIds } : account);
-        } catch (err) {
-          error = err.message;
-        } finally {
-          savingUserId = null; refresh();
-        }
-      });
-    });
+    wireUsers(container);
   }
 
   buildAndMount();
   if (managing && canManageAccounts) {
     Promise.all([api.getUsers(), api.getProjectOptions()])
-      .then(([accounts, projects]) => { users = accounts; projectOptions = projects; refresh(); })
+      .then(([accounts, projects]) => {
+        if (disposed) return;
+        users = accounts;
+        projectOptions = projects;
+        usersLoaded = true;
+        mountUsers();
+      })
       .catch((err) => { error = err.message; refresh(); });
   }
 

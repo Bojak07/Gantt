@@ -174,7 +174,7 @@ async function getUsers() {
 
 async function getProjectOptions() {
   const projects = await getAll('projects');
-  return projects.map((p) => ({ id: p.id, name: p.name, code: p.code })).sort((a, b) => String(a.name).localeCompare(String(b.name), 'sv'));
+  return projects.map((p) => ({ id: p.id, name: p.name, code: p.code, owner_account_id: p.owner_account_id || null })).sort((a, b) => String(a.name).localeCompare(String(b.name), 'sv'));
 }
 
 async function createUser({ name, email, password, role }) {
